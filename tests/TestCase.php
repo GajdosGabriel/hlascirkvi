@@ -19,6 +19,10 @@ abstract class TestCase extends BaseTestCase
         // Test nikdy nesmie siahnuť na skutočné API (YouTube, KBS…) — žiadna
         // kvóta ani sieť; potrebné odpovede si test falšuje cez Http::fake.
         Http::preventStrayRequests();
+
+        // Password::uncompromised() sa pýta pri každom nastavení hesla. Bez
+        // náhrady by výnimku iba nahlásil ako ERROR a zapratal testing.log.
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
     }
 
     /** Pečiatka ľudského formulára (\App\Support\HumanCheck) staršia než minimálny čas. */
