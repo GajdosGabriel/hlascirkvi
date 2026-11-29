@@ -17,7 +17,7 @@
             </span>
             <div class="co-heading">
                 <p class="co-eyebrow">{{ $canal->identity_mode?->label() ?? 'Kanál' }} · #{{ $canal->id }}</p>
-                <h2>{{ $canal->title }}</h2>
+                <h2>{{ auth()->user()->can('admin') ? $canal->adminTitle() : $canal->title }}</h2>
                 <p class="co-muted">{{ collect([$canal->street, $canal->village?->fullname])->filter()->implode(', ') ?: 'Adresa nie je vyplnená' }}</p>
                 <div class="co-actions">
                     @if ($canal->trashed())

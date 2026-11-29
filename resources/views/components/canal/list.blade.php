@@ -50,7 +50,7 @@
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <a href="{{ $admin ? route('admin.canal.show', $canal->id) : route('profile.canals.show', $canal->id) }}"
                                class="ar-display ar-link text-base font-bold leading-snug">
-                                {{ $canal->title }}
+                                {{ $admin ? $canal->adminTitle() : $canal->title }}
                             </a>
 
                             @if ($isActive)

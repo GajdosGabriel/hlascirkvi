@@ -9,6 +9,9 @@
      * príspevky, posledné komentáre a mriežku archívu.
      */
 
+    // Administrátor vidí namiesto náhradného „P•••8“ celú adresu správcu.
+    $shownTitle = auth()->user()?->can('admin') ? $canal->adminTitle() : $canal->title;
+
     $months = ['január', 'február', 'marec', 'apríl', 'máj', 'jún',
                'júl', 'august', 'september', 'október', 'november', 'december'];
 
@@ -140,14 +143,14 @@
             <div class="py-3 text-sm text-gray-500">
                 <a href="{{ url('/') }}" class="hover:text-gray-900">Hlas Cirkvi</a>
                 <span class="mx-2 text-gray-300">/</span>
-                <span class="text-gray-700">{{ $canal->title }}</span>
+                <span class="text-gray-700">{{ $shownTitle }}</span>
             </div>
 
             <div class="border-t border-(--ar-line) pt-6">
 
                 {{-- Identita a odber. Vlastný Vue komponent, preto stojí
                      samostatne a čísla kanála idú až pod neho. --}}
-                <canal-page-header :canal="{{ json_encode($canal->toArray() + ['description_html' => $canal->description_html]) }}"></canal-page-header>
+                <canal-page-header :canal="{{ json_encode(array_merge($canal->withoutRelation('users')->toArray(), ['title' => $shownTitle, 'description_html' => $canal->description_html])) }}"></canal-page-header>
 
                 @if (! $canal->published)
                     <p class="mb-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">

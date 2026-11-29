@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 
 @php
-    $seo = ['title' => 'Kanál ' . $canal->title . ' · Administrácia', 'noindex' => true];
+    $seo = ['title' => 'Kanál ' . $canal->adminTitle() . ' ·Administrácia', 'noindex' => true];
 @endphp
 
 @section('headerCSS')

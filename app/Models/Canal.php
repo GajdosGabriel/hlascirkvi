@@ -103,6 +103,30 @@ class Canal extends Model
         return $candidate;
     }
 
+    /**
+     * Názov kanála pre administrátora. Kanál účtu bez mena sa volá podľa
+     * maskovaného e-mailu („P•••8“), čo adminovi nič nepovie — dostane celú
+     * adresu správcu. Len na zobrazenie: do `title` sa nikdy neukladá, ten
+     * vidí verejnosť.
+     */
+    public function adminTitle(): string
+    {
+        $title = (string) $this->title;
+
+        if (! str_contains($title, '•••')) {
+            return $title;
+        }
+
+        // Bez poradového čísla, ktoré menovcom pridáva uniqueTitle().
+        $base = mb_strtolower(preg_replace('/ \(\d+\)$/u', '', $title));
+
+        $owner = $this->users->first(
+            fn (User $user) => mb_strtolower(\App\Support\EmailMask::name($user->email)) === $base
+        );
+
+        return $owner?->email ?? $title;
+    }
+
     protected $appends = ['favoritesCount', 'isFavorited', 'initialName', 'avatarUrl'];
 
     // favoritesCount aj isFavorited sú v $appends, takže sa počítajú pri každej

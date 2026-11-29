@@ -83,6 +83,33 @@ class UserActivationTest extends TestCase
         $this->assertSame('Krajčíková Martina', $named->adminName());
     }
 
+    public function test_admin_vidi_pri_kanali_bez_mena_celu_adresu_verejnost_nie(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $owner = User::factory()->create([
+            'first_name' => 'P•••8',
+            'last_name' => '',
+            'email' => 'priklad98@gmail.com',
+        ]);
+        $canal = $owner->canals()->firstOrFail();
+
+        $this->assertSame('priklad98@gmail.com', $canal->adminTitle());
+
+        $this->get(route('organizations.show', $canal))
+            ->assertOk()
+            ->assertDontSee('priklad98@gmail.com');
+
+        $this->actingAs($admin)->get(route('organizations.show', $canal))
+            ->assertOk()
+            ->assertSee('priklad98@gmail.com');
+
+        $row = app(\App\Services\Dashboard\AdminDashboardStats::class)->get()['newestCanals']
+            ->firstWhere('id', $canal->id);
+        $this->assertSame('priklad98@gmail.com', $row->title);
+    }
+
     public function test_overeny_ucet_ma_kanal_hned(): void
     {
         $user = User::factory()->create();

@@ -404,11 +404,20 @@ class AdminDashboardStats
     /** @return Collection<int, object> */
     protected function newestCanals(int $limit = 5): Collection
     {
-        return DB::table('canals')
-            ->whereNull('deleted_at')
+        return Canal::query()
+            ->without('favorites')
+            ->with('users:id,email')
             ->orderByDesc('created_at')
             ->limit($limit)
-            ->get(['id', 'title', 'published', 'created_at', 'youtube_channel']);
+            ->get(['id', 'title', 'published', 'created_at', 'youtube_channel'])
+            ->toBase()
+            ->map(fn (Canal $canal) => (object) [
+                'id' => $canal->id,
+                'title' => $canal->adminTitle(),
+                'published' => $canal->getRawOriginal('published'),
+                'created_at' => $canal->getRawOriginal('created_at'),
+                'youtube_channel' => $canal->youtube_channel,
+            ]);
     }
 
     /** Čo si ľudia ukladajú do obľúbených. */
