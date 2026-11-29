@@ -17,9 +17,11 @@
         <div class="w-full">
             <h2 class="border-b-2 border-blue-800 py-3 font-semibold text-white">Kontakt</h2>
             <ul class="mt-2 space-y-1">
-                <li><span class="ph ph-globe"></span> Trenčín, Slovensko</li>
-                <li><span class="ph ph-phone"></span> 0905 320 616</li>
-                {{--<p><span class="ph ph-envelope-simple"></span><a href="#" data-toggle="modal" data-target="#contact" data-whatever="@mdo" >Napíšte nám</a></p>--}}
+                <li><span class="ph ph-globe"></span> Slovensko</li>
+                <li>
+                    <span class="ph ph-envelope-simple"></span>
+                    <a href="mailto:kontakt@hlascirkvi.sk">kontakt@hlascirkvi.sk</a>
+                </li>
             </ul>
 
         </div>
@@ -72,7 +74,7 @@
     </div>
 
     <div class="flex w-full justify-center">
-        <div class="text-sm my-2">Autor šablóny Gajdoš Gabriel 2018
+        <div class="text-sm my-2">
             <a href="{{ url('/') }}" title="Hlas Cirkvi.sk">Hlas Cirkvi.sk</a>
         </div>
     </div>

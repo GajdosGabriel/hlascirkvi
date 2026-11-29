@@ -20,10 +20,8 @@
 
             <h2 class="text-xl font-semibold">Prevádzkovateľ a kontakt</h2>
             <address class="not-italic">
-                <strong>Gabriel Gajdoš</strong><br>
-                Východná 3, 911 08 Trenčín, Slovensko<br>
-                E-mail: <a href="mailto:kontakt@hlascirkvi.sk" class="underline">kontakt@hlascirkvi.sk</a><br>
-                Telefón: <a href="tel:+421905320616" class="underline">+421 905 320 616</a>
+                <strong>Prevádzkovateľ portálu Hlas Cirkvi (hlascirkvi.sk)</strong><br>
+                E-mail: <a href="mailto:kontakt@hlascirkvi.sk" class="underline">kontakt@hlascirkvi.sk</a>
             </address>
             <p>
                 Otázky o súkromí a žiadosti o opravu či výmaz údajov môžete poslať priamo e-mailom,
@@ -171,7 +169,7 @@
                 <a href="https://www.dataprotection.gov.sk/sk/urad/konanie-ochrane-osobnych-udajov/" class="underline" target="_blank" rel="noopener noreferrer">Úrad na ochranu osobných údajov Slovenskej republiky</a>.
                 Predchádzajúci kontakt s prevádzkovateľom nie je podmienkou uplatnenia tohto práva.
             </p>
-            <p class="text-sm">Posledná aktualizácia: 4. októbra 2026.</p>
+            <p class="text-sm">Posledná aktualizácia: 29. novembra 2026.</p>
         </div>
     </div>
 @endsection
