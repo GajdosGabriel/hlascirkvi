@@ -100,6 +100,13 @@ class Kernel extends ConsoleKernel
             ->dailyAt('03:27')
             ->withoutOverlapping(120);
 
+        // Vypršané tokeny: API prístupy Sanctum (deň po vypršaní, nech je
+        // pri 401 ešte vidno, že token existoval) a odkazy na obnovu hesla.
+        $schedule->command('sanctum:prune-expired', ['--hours' => 24])
+            ->dailyAt('03:28')
+            ->withoutOverlapping(120);
+        $schedule->command('auth:clear-resets')->dailyAt('03:29')->withoutOverlapping(120);
+
         // Po troch dňoch bez potvrdenia jedna pripomienka. Hodinovo, aby
         // prišla zhruba v tú dennú dobu, keď sa človek registroval.
         $schedule->command('registrations:remind')->hourlyAt(12)->withoutOverlapping(50);
