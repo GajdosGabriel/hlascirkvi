@@ -9,7 +9,7 @@
             <img
                 :src="comment.user_avatar || '/images/avatar.png'"
                 :alt="comment.user_name"
-                :class="isReply ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-10 w-10 sm:h-11 sm:w-11'"
+                :class="isReply ? 'h-7 w-7' : 'h-8 w-8 sm:h-9 sm:w-9'"
                 class="discussion-comment__avatar shrink-0 rounded-full object-cover"
                 referrerpolicy="no-referrer"
                 loading="lazy"
@@ -19,13 +19,13 @@
             <div class="min-w-0 flex-1">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0 pr-2">
-                        <div class="flex min-w-0 items-center gap-2">
+                        <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
                             <strong
                                 class="discussion-comment__name"
                                 v-text="comment.user_name"
                             ></strong>
+                            <time v-if="date" :datetime="comment.created_at" class="discussion-comment__date">{{ date }}</time>
                         </div>
-                        <span class="discussion-comment__date">{{ comment.datetime }}</span>
                     </div>
 
                     <div class="flex shrink-0 items-center gap-1.5">
@@ -195,6 +195,12 @@ export default {
             return this.authorize(
                 (user) => user.id == 1 || this.comment.user.id == user.id
             );
+        },
+
+        date: function () {
+            return this.comment.created_at
+                ? new Date(this.comment.created_at).toLocaleDateString("sk-SK")
+                : "";
         },
 
         waiting: function () {

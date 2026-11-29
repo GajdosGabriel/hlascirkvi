@@ -27,7 +27,7 @@
         <new-reply
             v-if="show"
             :post="post"
-            class="mb-6"
+            class="mb-3"
             @newComment="addNewComment"
         />
 
@@ -45,7 +45,7 @@
             Zatiaľ tu nie je žiadny komentár. Napíšte prvý.
         </p>
         <p v-if="loadError" role="alert" class="mt-4 text-sm text-red-600">Komentáre sa nepodarilo načítať. Skúste to znova.</p>
-        <div v-if="nextCursor || loading || loadError" class="mt-5 text-center">
+        <div v-if="nextCursor || loading || loadError" class="mt-3 text-center">
             <button type="button" class="ar-btn ar-btn--quiet" :disabled="loading" @click="loadComments">
                 {{ loading ? "Načítavam…" : loadError ? "Skúsiť znova" : "Načítať ďalších 10 komentárov" }}
             </button>

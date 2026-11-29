@@ -8,7 +8,7 @@
     "src": "node_modules/@phosphor-icons/web/src/regular/Phosphor.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-bA6jlEap.css",
+    "file": "assets/app-DB2N1p1m.css",
     "name": "app",
     "names": [
       "app.css"
@@ -17,12 +17,12 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Bp_tHzOG.js",
+    "file": "assets/app-C-8hHD1U.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-BoU1lvKZ.css"
+      "assets/app-BE62g-pO.css"
     ],
     "assets": [
       "assets/Phosphor-DtdjzkpE.woff2",
