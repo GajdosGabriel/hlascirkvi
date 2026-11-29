@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\CanalIdentityMode;
 use App\Models\User;
 use App\Notifications\User\NewRegistration;
+use App\Services\UserActivation;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,9 +71,9 @@ class UserActivationTest extends TestCase
         $this->assertSame(1, $user->canals()->count());
     }
 
-    public function test_admin_vidi_namiesto_maskovaneho_mena_cast_emailu(): void
+    public function test_admin_vidi_namiesto_nahradneho_mena_email(): void
     {
-        $user = new User(['first_name' => 'K•••m', 'last_name' => '', 'email' => 'krajcikova.martina.km@gmail.com']);
+        $user = new User(['first_name' => User::DEFAULT_NAME, 'last_name' => '', 'email' => 'krajcikova.martina.km@gmail.com']);
 
         $this->assertTrue($user->hasPlaceholderName());
         $this->assertSame('krajcikova.martina.km@gmail.com', $user->adminName());
@@ -89,11 +90,13 @@ class UserActivationTest extends TestCase
         $admin->assignRole('admin');
 
         $owner = User::factory()->create([
-            'first_name' => 'P•••8',
+            'first_name' => User::DEFAULT_NAME,
             'last_name' => '',
             'email' => 'priklad98@gmail.com',
         ]);
-        $canal = $owner->canals()->firstOrFail();
+        // Účet bez mena dostane kanál, až keď ho potrebuje.
+        $this->assertSame(0, $owner->canals()->count());
+        $canal = app(UserActivation::class)->ensureCanal($owner);
 
         $this->assertSame('priklad98@gmail.com', $canal->adminTitle());
 

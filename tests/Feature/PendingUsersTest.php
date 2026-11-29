@@ -59,13 +59,13 @@ class PendingUsersTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->assignRole(['admin', 'superadmin']);
-        $author = User::factory()->create(['first_name' => 'K•••m', 'last_name' => '', 'email' => 'krajcikova.martina.km@example.com']);
-        Comment::factory()->create(['user_id' => $author->id, 'user_name' => 'K•••m', 'body' => 'Overený komentár']);
+        $author = User::factory()->create(['first_name' => User::DEFAULT_NAME, 'last_name' => '', 'email' => 'krajcikova.martina.km@example.com']);
+        Comment::factory()->create(['user_id' => $author->id, 'user_name' => User::DEFAULT_NAME, 'body' => 'Overený komentár']);
         $unverified = User::factory()->create(['email_verified_at' => null]);
         Comment::factory()->create(['user_id' => $unverified->id, 'body' => 'Nepotvrdený komentár']);
         Comment::factory()->create(['user_id' => null, 'source' => 'youtube', 'user_name' => 'YouTube autor', 'body' => 'Importovaný komentár']);
         $this->actingAs($admin)->get(route('admin.comment.index'))->assertOk()
-            ->assertSee($author->email)->assertDontSee('K•••m')
+            ->assertSee($author->email)->assertDontSee(User::DEFAULT_NAME)
             ->assertDontSee('Nepotvrdený komentár')->assertDontSee('Importovaný komentár');
         app(PendingUsers::class)->move($unverified->id);
         $this->get(route('admin.user.edit', $unverified->id))->assertRedirect(route('admin.user.index', ['pending' => 1]));

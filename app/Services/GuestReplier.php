@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AiUsage;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\User;
 use App\Notifications\Comments\GuestRepliedToComment;
 use App\Support\OpenAiChat;
 use Illuminate\Support\Collection;
@@ -134,7 +135,12 @@ class GuestReplier
 
     protected function generate(Post $post, Comment $parent, Collection $thread, Collection $pending): ?string
     {
-        $name = fn (Comment $c) => $c->user_name ?: trim(($c->user?->first_name ?? '') . ' ' . ($c->user?->last_name ?? '')) ?: 'Niekto';
+        $name = function (Comment $c): string {
+            $name = $c->user_name ?: trim(($c->user?->first_name ?? '') . ' ' . ($c->user?->last_name ?? ''));
+
+            // Náhradné meno modelu nepatrí, inak by ním človeka oslovil.
+            return in_array($name, ['', User::DEFAULT_NAME], true) ? '(bez mena)' : $name;
+        };
         $quote = fn (Comment $c) => '- ' . $name($c) . ': „' . mb_substr(trim($c->body), 0, 1500) . '“';
 
         $conversation = "Príspevok: {$post->title}\n\n"
@@ -158,7 +164,7 @@ class GuestReplier
                         . 's vďakou, svedectvo či modlitbu s úctou podpor, na otázku odpovedz len tým, čo vyplýva z textu, '
                         . 'inak povzbuď k hľadaniu odpovede; nesúhlas, kritiku alebo hnev prijmi pokojne a zmierlivo, '
                         . 'bez hádky a moralizovania. Tón je vždy povzbudivý, mierny a láskavý. '
-                        . 'Oslov človeka menom, ak je uvedené. Nevymýšľaj fakty, nepridávaj odkazy ani výzvy na odber. '
+                        . 'Oslov človeka menom, ak je uvedené; koho vidíš ako „(bez mena)“, neoslovuj. Nevymýšľaj fakty, nepridávaj odkazy ani výzvy na odber. '
                         . 'Ak ide o spam alebo odpoveď nemá zmysel, napíš iba znak -.',
                 ],
                 ['role' => 'user', 'content' => $conversation],

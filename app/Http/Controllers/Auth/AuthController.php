@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Repositories\Contracts\UserRepository;
 use App\Services\Canal\SocialAvatar;
-use App\Support\EmailMask;
 use Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -76,7 +75,7 @@ class AuthController extends Controller
         $firstName = trim((string) ($payload['given_name'] ?? ''));
         $lastName = trim((string) ($payload['family_name'] ?? ''));
         if ($firstName === '') {
-            [$firstName, $lastName] = $this->splitName((string) ($payload['name'] ?? ''), $email);
+            [$firstName, $lastName] = $this->splitName((string) ($payload['name'] ?? ''));
         }
 
         return $this->completeSocialLogin('google', [
@@ -112,20 +111,11 @@ class AuthController extends Controller
 
     /**
      * Facebook posiela len celé meno. Jednoslovné meno predtým skončilo
-     * chybou na $name[1]; bez mena sa použije maskovaná časť e-mailu
-     * (meno je verejné, adresa nie).
+     * chybou na $name[1]; bez mena sa použije User::DEFAULT_NAME.
      */
-    protected function splitName(string $name, string $email): array
+    protected function splitName(string $name): array
     {
-        $name = trim($name);
-
-        if ($name === '') {
-            return [EmailMask::name($email), ''];
-        }
-
-        $parts = preg_split('/\s+/u', $name, 2);
-
-        return [$parts[0], $parts[1] ?? ''];
+        return array_values(User::nameParts($name));
     }
 
     protected function attachAvatar(User $user, string $service, string $url): void

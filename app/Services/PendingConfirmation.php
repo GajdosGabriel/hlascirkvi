@@ -47,8 +47,13 @@ class PendingConfirmation
             return null;
         }
 
-        return DB::transaction(function () use ($email) {
-            $user = $this->activation->verifiedUserFor($email);
+        return DB::transaction(function () use ($email, $pending) {
+            // Meno z potvrdzovaného záznamu, inak z ďalšieho čakajúceho.
+            $name = $pending->user_name
+                ?: PendingComment::forEmail($email)->whereNotNull('user_name')->value('user_name')
+                ?: PendingPrayer::forEmail($email)->whereNotNull('user_name')->value('user_name');
+
+            $user = $this->activation->verifiedUserFor($email, $name);
 
             foreach (PendingPrayer::forEmail($email)->get() as $row) {
                 $this->activation->publishPrayer($user, $row->only(['title', 'body', 'user_name']));

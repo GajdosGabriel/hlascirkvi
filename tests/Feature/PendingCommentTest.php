@@ -11,6 +11,7 @@ use App\Models\Prayer;
 use App\Models\User;
 use App\Notifications\Comments\ConfirmComment;
 use App\Notifications\Comments\CreatedNewComment;
+use App\Services\UserActivation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -81,6 +82,47 @@ class PendingCommentTest extends TestCase
         $this->assertSame($user->id, (int) $comment->user_id);
         $this->assertSame($this->post->id, (int) $comment->commentable_id);
         Notification::assertSentTo($this->owner, CreatedNewComment::class);
+    }
+
+    public function test_komentar_bez_mena_sa_podpise_navstevnik_a_nezalozi_kanal(): void
+    {
+        $this->anonymousComment('gabriel.gajdos@example.com')->assertAccepted();
+        $this->get(route('comments.confirm', $this->tokenFor(PendingComment::sole())));
+
+        $user = User::whereEmail('gabriel.gajdos@example.com')->sole();
+        $this->assertSame(User::DEFAULT_NAME, $user->first_name);
+        $this->assertSame(0, $user->canals()->count());
+        $this->getJson("/api/posts/{$this->post->id}/comments")
+            ->assertJsonPath('0.user_name', User::DEFAULT_NAME);
+    }
+
+    public function test_meno_z_formulara_sa_pouzije_pre_ucet_aj_kanal(): void
+    {
+        $this->postJson("/api/posts/{$this->post->id}/comments", [
+            'body' => 'Komentár od návštevníka.',
+            'email' => 'peter@example.com',
+            'user_name' => '  peter <b>novák</b> ',
+            'form_ts' => $this->humanStamp(),
+        ])->assertAccepted();
+        $this->get(route('comments.confirm', $this->tokenFor(PendingComment::sole())));
+
+        $user = User::whereEmail('peter@example.com')->sole();
+        $this->assertSame(['Peter', 'Novák'], [$user->first_name, $user->last_name]);
+        $this->assertSame('Novák Peter', $user->canals()->sole()->title);
+    }
+
+    public function test_meno_doplni_ucet_bez_mena_ale_existujuce_neprepise(): void
+    {
+        $nameless = User::factory()->create(['first_name' => User::DEFAULT_NAME, 'last_name' => '']);
+        $named = User::factory()->create(['first_name' => 'Anna', 'last_name' => '']);
+        $activation = app(UserActivation::class);
+
+        $activation->verifiedUserFor($nameless->email, 'Mária');
+        $activation->verifiedUserFor($named->email, 'Cudzie Meno');
+
+        $this->assertSame('Mária', $nameless->fresh()->first_name);
+        $this->assertSame(1, $nameless->canals()->count());
+        $this->assertSame('Anna', $named->fresh()->first_name);
     }
 
     public function test_adresa_existujuceho_uctu_caka_na_potvrdenie(): void

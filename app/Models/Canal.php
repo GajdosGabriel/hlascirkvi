@@ -103,28 +103,24 @@ class Canal extends Model
         return $candidate;
     }
 
+    /** Kanál účtu bez mena (User::DEFAULT_NAME), aj s číslom z uniqueTitle(). */
+    public function hasPlaceholderTitle(): bool
+    {
+        return preg_match('/^'.User::DEFAULT_NAME.'( \(\d+\))?$/u', (string) $this->title) === 1;
+    }
+
     /**
-     * Názov kanála pre administrátora. Kanál účtu bez mena sa volá podľa
-     * maskovaného e-mailu („P•••8“), čo adminovi nič nepovie — dostane celú
-     * adresu správcu. Len na zobrazenie: do `title` sa nikdy neukladá, ten
-     * vidí verejnosť.
+     * Názov kanála pre administrátora. „Návštevník (2)“ mu nič nepovie, preto
+     * dostane celú adresu správcu. Len na zobrazenie: do `title` sa nikdy
+     * neukladá, ten vidí verejnosť.
      */
     public function adminTitle(): string
     {
-        $title = (string) $this->title;
+        $owner = $this->hasPlaceholderTitle()
+            ? $this->users->first(fn (User $user) => $user->hasPlaceholderName())
+            : null;
 
-        if (! str_contains($title, '•••')) {
-            return $title;
-        }
-
-        // Bez poradového čísla, ktoré menovcom pridáva uniqueTitle().
-        $base = mb_strtolower(preg_replace('/ \(\d+\)$/u', '', $title));
-
-        $owner = $this->users->first(
-            fn (User $user) => mb_strtolower(\App\Support\EmailMask::name($user->email)) === $base
-        );
-
-        return $owner?->email ?? $title;
+        return $owner?->email ?? (string) $this->title;
     }
 
     protected $appends = ['favoritesCount', 'isFavorited', 'initialName', 'avatarUrl'];

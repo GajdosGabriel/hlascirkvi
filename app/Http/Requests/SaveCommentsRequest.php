@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Rules\IsHuman;
+use App\Rules\NoUrlLinkRule;
 use App\Support\HumanCheck;
 use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -54,6 +55,8 @@ class SaveCommentsRequest extends FormRequest
 
         if (auth()->guest()) {
             $rules['email'] = 'required|email|max:255';
+            // Meno je nepovinné, bez neho sa komentár podpíše „Návštevník“.
+            $rules['user_name'] = ['nullable', 'string', 'min:2', 'max:100', new NoUrlLinkRule];
             $rules[HumanCheck::STAMP] = ['required', new IsHuman];
         }
 
@@ -62,7 +65,7 @@ class SaveCommentsRequest extends FormRequest
 
     public function attributes()
     {
-        return ['body' => 'Váš komentár'];
+        return ['body' => 'Váš komentár', 'user_name' => 'Meno'];
     }
 
     /**
@@ -73,6 +76,10 @@ class SaveCommentsRequest extends FormRequest
     {
         if (is_string($this->input('body'))) {
             $this->merge(['body' => trim(strip_tags($this->input('body')))]);
+        }
+
+        if (is_string($this->input('user_name'))) {
+            $this->merge(['user_name' => trim(strip_tags($this->input('user_name'))) ?: null]);
         }
     }
 

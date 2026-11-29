@@ -84,6 +84,7 @@ class PostCommentController extends Controller
 
         PendingComment::create($data + [
             'email' => $email,
+            'user_name' => $user ? null : $request->validated('user_name'),
             'post_id' => $post->getKey(),
             'ip' => $request->ip(),
             'user_agent' => substr((string) $request->userAgent(), 0, 255),

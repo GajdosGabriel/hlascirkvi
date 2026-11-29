@@ -39,6 +39,16 @@
             <!-- Bez účtu treba e-mail; pole má zmysel len vtedy, inak by v
                  riadku ostalo prázdne miesto pred tlačidlom. -->
             <div v-if="! signedIn" class="w-full sm:w-64">
+                <label class="ar-label" :for="uid + '-name'">Meno (nepovinné)</label>
+                <input
+                    :id="uid + '-name'"
+                    type="text"
+                    class="ar-field mb-3"
+                    v-model="userName"
+                    maxlength="100"
+                    autocomplete="name"
+                    placeholder="Návštevník"
+                />
                 <label class="ar-label" :for="uid + '-email'">Váš e-mail</label>
                 <input
                     :id="uid + '-email'"
@@ -87,6 +97,7 @@ export default {
             // Formulárov je na stránke naraz viac, id pre <label for> musia byť jedinečné.
             uid: "comment-form-" + ++counter,
             body: "",
+            userName: "",
             email: "",
             errors: [],
             // Server komentár prijal, ale zverejní ho až po overení e-mailu.
@@ -124,11 +135,13 @@ export default {
                 .post("/api/posts/" + this.post.id + "/comments", {
                     body: this.body,
                     email: this.email,
+                    user_name: this.userName,
                     parent_id: this.parentId,
                     form_ts: window.App.humanStamp,
                 })
                 .then(({ data }) => {
                     this.body = "";
+                    this.userName = "";
                     this.email = "";
                     this.errors = [];
 

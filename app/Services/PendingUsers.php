@@ -54,6 +54,10 @@ class PendingUsers
             if ($pending->kind === 'system' || $attributes['deleted_at'] || $attributes['disabled'] || ($attributes['status'] ?? 'active') !== 'active') {
                 throw ValidationException::withMessages(['email' => 'Tento účet nie je aktívny. Kontaktujte administrátora webu.']);
             }
+            // Náhradné meno neprepíše meno, ktoré účet už mal.
+            if (($profile['first_name'] ?? null) === User::DEFAULT_NAME) {
+                unset($profile['first_name'], $profile['last_name']);
+            }
             $attributes = array_replace($attributes, array_intersect_key($profile, array_flip(['first_name', 'last_name', 'password'])));
             $attributes['email_verified_at'] = now();
             $attributes['remember_token'] = null;

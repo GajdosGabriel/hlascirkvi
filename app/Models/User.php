@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\ModelStatus;
 use App\Notifications\User\ConfirmEmail;
 use App\Notifications\User\ResetPassword;
-use App\Support\EmailMask;
 use App\Traits\HasDatetime;
 use App\Traits\HasFilter;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -36,6 +35,9 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $attributes = [
         'status' => 'active',
     ];
+
+    /** Meno účtu, ktorý si žiadne nezadal. Z e-mailu sa meno neodvodzuje. */
+    public const DEFAULT_NAME = 'Návštevník';
 
     /**
      * The attributes that are mass assignable.
@@ -179,28 +181,31 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * E-mail v tvare, ktorý smie ísť k inému používateľovi („g•••o@gmail.com“).
-     * Celú adresu vidí len admin a používateľ sám; `email` je preto v $hidden
-     * a toto sa nikde nepripája samo — pošle sa len tam, kde treba.
+     * Meno z jedného poľa formulára rozdelené na stĺpce `users`; bez mena
+     * náhradné DEFAULT_NAME.
+     *
+     * @return array{first_name: string, last_name: string}
      */
-    public function maskedEmail(): ?string
+    public static function nameParts(?string $name): array
     {
-        return EmailMask::mask($this->email);
+        $parts = preg_split('/\s+/u', trim((string) $name), 2, PREG_SPLIT_NO_EMPTY);
+
+        return [
+            'first_name' => mb_substr($parts[0] ?? self::DEFAULT_NAME, 0, 100),
+            'last_name' => mb_substr($parts[1] ?? '', 0, 100),
+        ];
     }
 
-    /**
-     * Meno si užívateľ nezadal a má len náhradné z maskovaného e-mailu
-     * („K•••m“) — komentár či modlitba bez registrácie, Facebook bez mena.
-     */
+    /** Meno si užívateľ nezadal a má len náhradné. */
     public function hasPlaceholderName(): bool
     {
         return trim((string) $this->last_name) === ''
-            && mb_strtolower(trim((string) $this->first_name)) === mb_strtolower(EmailMask::name($this->email));
+            && in_array(trim((string) $this->first_name), ['', self::DEFAULT_NAME], true);
     }
 
     /**
-     * Meno pre administrátora. Náhradné „K•••m“ mu nič nepovie, preto dostane
-     * celú e-mailovú adresu.
+     * Meno pre administrátora. Náhradné mu nič nepovie, preto dostane celú
+     * e-mailovú adresu.
      */
     public function adminName(): string
     {

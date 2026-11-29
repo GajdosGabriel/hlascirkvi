@@ -9,7 +9,7 @@
      * príspevky, posledné komentáre a mriežku archívu.
      */
 
-    // Administrátor vidí namiesto náhradného „P•••8“ celú adresu správcu.
+    // Administrátor vidí namiesto náhradného „Návštevník“ celú adresu správcu.
     $shownTitle = auth()->user()?->can('admin') ? $canal->adminTitle() : $canal->title;
 
     $months = ['január', 'február', 'marec', 'apríl', 'máj', 'jún',
