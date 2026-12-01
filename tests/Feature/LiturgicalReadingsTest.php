@@ -146,6 +146,29 @@ class LiturgicalReadingsTest extends TestCase
             ->assertSee('Nebeské kráľovstvo sa podobá hospodárovi');
     }
 
+    public function test_den_bez_omse_sa_ulozi_a_neohlasi_chybu(): void
+    {
+        Carbon::setTestNow('2027-03-27 10:00:00');
+        $this->fakeKbs();
+
+        $this->artisan('liturgia:stiahnut', ['--od' => '2027-03-27', '--dni' => 1])->assertSuccessful();
+
+        $this->assertDatabaseHas('liturgical_days', [
+            'date' => '2027-03-27',
+            'note' => 'Cirkev v tento deň neslávi svätú omšu.',
+        ]);
+
+        $this->get('/citania')
+            ->assertOk()
+            ->assertSee('Na tento deň nie sú omšové čítania.')
+            ->assertDontSee('nepodarilo načítať');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Cirkev v tento deň neslávi svätú omšu.')
+            ->assertDontSee('Citácie čítaní sa teraz nepodarilo načítať.');
+    }
+
     public function test_neplatny_alebo_vzdialeny_datum_je_404(): void
     {
         $this->get('/citania/2026-02-30')->assertNotFound();

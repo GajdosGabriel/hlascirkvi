@@ -150,6 +150,16 @@ class KbsReadingsParserTest extends TestCase
         $this->assertSame('A/II', $days['2026-09-01']['cycle']);
     }
 
+    public function test_biela_sobota_nema_omsu(): void
+    {
+        $day = $this->parse('day-2027-03-27.html');
+
+        $this->assertSame('Biela sobota', $day['title']);
+        $this->assertSame([], $day['sections']);
+        $this->assertTrue($day['no_mass']);
+        $this->assertFalse($this->parse('day-2026-09-14.html')['no_mass']);
+    }
+
     public function test_neznama_stranka(): void
     {
         $this->assertNull((new KbsReadingsParser)->parseDay('<html><body>Údržba</body></html>'));

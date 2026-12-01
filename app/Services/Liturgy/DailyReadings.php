@@ -56,7 +56,7 @@ class DailyReadings
 
         $parsed = $this->parser->parseDay($html, (bool) config('liturgy.full_texts'));
 
-        if ($parsed === null || $parsed['sections'] === []) {
+        if ($parsed === null || ($parsed['sections'] === [] && ! $parsed['no_mass'])) {
             Log::warning('Liturgický kalendár KBS: stránke dňa nerozumieme', ['date' => $day->date->toDateString()]);
 
             return null;
@@ -81,9 +81,11 @@ class DailyReadings
             'psalter_week' => $day->psalterWeek,
             'obligation' => $parsed['obligation'],
             // V zátvorke nebol stupeň slávenia, ale poznámka (pôst na Popolcovú stredu).
-            'note' => $parsed['rank'] === null && $parsed['rank_text'] !== null
-                ? Str::limit($parsed['rank_text'], 188)
-                : null,
+            'note' => match (true) {
+                $parsed['no_mass'] => 'Cirkev v tento deň neslávi svätú omšu.',
+                $parsed['rank'] === null && $parsed['rank_text'] !== null => Str::limit($parsed['rank_text'], 188),
+                default => null,
+            },
             'readings' => $parsed['sections'],
             'source_url' => $this->client->dayUrl($day->date),
             'fetched_at' => now(),

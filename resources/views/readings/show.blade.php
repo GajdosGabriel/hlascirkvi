@@ -131,8 +131,13 @@
             </section>
         @empty
             <p class="mt-8 rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-gray-600">
-                Čítania na tento deň sa teraz nepodarilo načítať.
-                <a href="{{ $day->sourceUrl }}" target="_blank" rel="noopener">Pozrite si ich v liturgickom kalendári KBS.</a>
+                @if ($day->record)
+                    Na tento deň nie sú omšové čítania.
+                    <a href="{{ $day->sourceUrl }}" target="_blank" rel="noopener">Viac v liturgickom kalendári KBS.</a>
+                @else
+                    Čítania na tento deň sa teraz nepodarilo načítať.
+                    <a href="{{ $day->sourceUrl }}" target="_blank" rel="noopener">Pozrite si ich v liturgickom kalendári KBS.</a>
+                @endif
             </p>
         @endforelse
 

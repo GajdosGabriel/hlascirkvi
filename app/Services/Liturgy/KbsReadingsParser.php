@@ -27,7 +27,7 @@ class KbsReadingsParser
     /**
      * @return array{title: string, rank: ?LiturgicalRank, rank_text: ?string, color: ?LiturgicalColor,
      *               obligation: bool, season_label: ?string, liturgical_year: ?int, cycle: ?string,
-     *               sections: array<int, array<string, mixed>>}|null
+     *               sections: array<int, array<string, mixed>>, no_mass: bool}|null
      */
     public function parseDay(string $html, bool $withTexts = false): ?array
     {
@@ -39,6 +39,12 @@ class KbsReadingsParser
         }
 
         $header['sections'] = $this->sections($xpath, $alt, $this->bodies($xpath, $alt, $withTexts));
+
+        // Biela sobota nemá omšu ani čítania — prázdny zoznam tu nie je chyba rozboru.
+        $header['no_mass'] = $header['sections'] === [] && $xpath->query(
+            './/div['.$this->cls('lcHEAD').']//p['.$this->cls('lcTEXT').'][contains(., "neslávi obetu omše")]',
+            $alt
+        )->length > 0;
 
         return $header;
     }

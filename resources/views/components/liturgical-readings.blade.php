@@ -88,7 +88,7 @@
                     </li>
                 @endforeach
             </ul>
-        @else
+        @elseif (! $day->record)
             <p class="mt-3 text-sm text-gray-600">Citácie čítaní sa teraz nepodarilo načítať.</p>
         @endif
 
