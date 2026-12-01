@@ -236,6 +236,74 @@ class PersonDetectorTest extends TestCase
         $this->assertSame(1, Person::count());
     }
 
+    public function test_recnik_z_casovej_znacky_sa_zalozi_aj_pri_znamej_osobe(): void
+    {
+        DB::table('first_names')->insert([
+            ['name' => 'Filip', 'count' => 100],
+            ['name' => 'Berta', 'count' => 100],
+        ]);
+        $barkoci = $this->person('Alexander Barkóci');
+        $post = Post::factory()->create(['title' => 'Alexander Barkóci: kázeň', 'body' => implode('', [
+            '<p>00:00 - úvod</p>',
+            '<p>01:11 - Filip Morháč - svedectvo</p>',
+            '<p>17:14 - Csongor Berta - svedectvo 28:44 - Svedectvo: Filip Morháč.</p>',
+            '<p>40:00 - Alexander Bakóci - kázanie</p>',
+            '<p>50:00 - Modlitba Chvál - svedectvo</p>',
+            '<p>55:00 - Svedectvo Mirjany Soldo</p>',
+        ])]);
+
+        $found = $this->detect($post);
+
+        $morhac = Person::where('name', 'Filip Morháč')->firstOrFail();
+        $csongor = Person::where('name', 'Csongor Berta')->firstOrFail();
+        $this->assertSame([$barkoci->id => 'title', $morhac->id => 'description', $csongor->id => 'description'], $found);
+        $this->assertSame(3, Person::count());
+    }
+
+    public function test_casova_znacka_doplni_osobu_aj_starsiemu_videu(): void
+    {
+        DB::table('first_names')->insert(['name' => 'Marek', 'count' => 100]);
+        $barkoci = $this->person('Alexander Barkóci');
+        $post = Post::factory()->create(['body' => '<p>00:27 - Marek Koiš - svedectvo</p>']);
+        $barkoci->posts()->attach($post->id, ['source' => 'title', 'confidence' => 90]);
+
+        $detector = app(PersonDetector::class);
+        $this->assertCount(1, $detector->addTimestampSpeakers($post));
+        $this->assertSame([], $detector->addTimestampSpeakers($post));
+        $this->assertSame(2, DB::table('person_post')->where('post_id', $post->id)->count());
+    }
+
+    public function test_ai_doplni_hosta_ked_pravidla_nasli_len_meno_v_popise(): void
+    {
+        config(['openai.api_key' => 'test-key']);
+        Setting::set(PersonDetector::SETTING_ENABLED, 1);
+        Setting::set(PostSummarizer::SETTING_LIMIT, 0);
+        $moderator = $this->person('Jana Trávníčková');
+        $slovak = $this->person('Július Slovák');
+        OpenAI::fake([CreateResponse::fake([
+            'choices' => [['message' => ['content' => '{"speakers": ["Jana Trávníčková", "Julo Slovák", "Magnus Barrow"]}']]],
+        ])]);
+
+        $post = Post::factory()->create(['title' => 'Dá sa vyriešiť hlad?', 'body' => '<p>Hosť Magnus Barrow. Moderuje Jana Trávníčková, hudba Július Slovák.</p>']);
+        $found = $this->detect($post);
+
+        $barrow = Person::where('name', 'Magnus Barrow')->firstOrFail();
+        $this->assertEquals([$moderator->id => 'description', $slovak->id => 'description', $barrow->id => 'ai'], $found);
+        $this->assertSame(3, Person::count());
+    }
+
+    public function test_ai_sa_nepyta_ked_je_meno_v_nazve(): void
+    {
+        config(['openai.api_key' => 'test-key']);
+        Setting::set(PersonDetector::SETTING_ENABLED, 1);
+        Setting::set(PostSummarizer::SETTING_LIMIT, 0);
+        $this->person('Ján Buc');
+        $fake = OpenAI::fake([]);
+
+        $this->detect(Post::factory()->create(['title' => 'Ján Buc: kázeň']));
+        $fake->assertNothingSent();
+    }
+
     public function test_opakovana_kontrola_priradi_stare_videa_podla_nazvu(): void
     {
         $post = Post::factory()->create(['title' => 'EVANJELIUM NA DNES: VLADYKA JONÁŠ MAXIM', 'body' => '<p>Káže Ján Buc.</p>']);

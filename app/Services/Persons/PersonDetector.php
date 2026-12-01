@@ -19,8 +19,11 @@ use Throwable;
  * 1. Pravidlá (zadarmo): meno známej osoby v názve alebo popise, aj
  *    skloňované („Pastirčáka"), v poradí „Priezvisko Meno" a v iných
  *    podobách mena (person_aliases).
- * 2. Osobný kanál: video bez mena dostane osobu, ktorej kanál patrí.
- * 3. AI (len keď je zapnutá a nie je vyčerpaný mesačný limit): z názvu
+ * 2. Časové značky v popise („01:11 - Meno Priezvisko - svedectvo"): aj
+ *    neznámy rečník sa založí ako neoverená osoba.
+ * 3. Osobný kanál: video bez mena dostane osobu, ktorej kanál patrí.
+ * 4. AI (len keď je zapnutá a nie je vyčerpaný mesačný limit), ak sa nenašiel
+ *    nikto alebo len mená v popise (moderátor, a hosť ostane neznámy): z názvu
  *    a popisu vyberie mená rečníkov; neznáma osoba sa založí ako neoverená.
  *
  * Príspevok sa po spracovaní označí persons_checked_at, aby sa neskúšal znova.
@@ -41,6 +44,12 @@ class PersonDetector
 
     /** Riadok popisu s autorom piesne alebo členom štábu („Pieseň: …"). */
     protected const CREDIT_LINE = '~^\W*(?:pieseň|píseň|skladba|hudba|aranžmán\w*|kamera|strih|střih|zvuk|réžia|režie|grafika|foto|technická (?:podpora|spolupráca))\b[^:]{0,30}:~iu';
+
+    /** Slovo, ktorým časová značka označuje vystúpenie rečníka. */
+    protected const SPEECH = '(?:svedectvo|svědectví|kázanie|kázání)';
+
+    /** „Meno Priezvisko" — práve dve slová s veľkým začiatočným písmenom. */
+    protected const FULL_NAME = '\p{Lu}[\p{Ll}\'’]+(?:-\p{Lu}\p{Ll}+)?\s+\p{Lu}[\p{Ll}\'’]+(?:-\p{Lu}\p{Ll}+)?';
 
     /** @var array<int, array{id: int, patterns: array<int, string>}>|null */
     protected ?array $matchers = null;
@@ -83,13 +92,18 @@ class PersonDetector
                 $found[$id] ??= 'description';
             }
 
+            foreach ($this->timestampSpeakers($description, array_keys($found)) as $id) {
+                $found[$id] ??= 'description';
+            }
+
             if ($found === [] && $allowCanal && ($own = $this->canalPerson($post)) !== null) {
                 $found[$own] = 'canal';
             }
 
-            if ($found === [] && $allowAi && $this->canUseAi()) {
-                foreach ($this->askAi($post, $title, $description) as $id) {
-                    $found[$id] = 'ai';
+            // Prázdny zoznam, alebo samé zhody z popisu.
+            if (array_diff($found, ['description']) === [] && $allowAi && $this->canUseAi()) {
+                foreach ($this->askAi($post, $title, $description, array_keys($found)) as $id) {
+                    $found[$id] ??= 'ai';
                 }
             }
 
@@ -99,6 +113,81 @@ class PersonDetector
         DB::table('posts')->where('id', $post->id)->update(['persons_checked_at' => now()]);
 
         return $found;
+    }
+
+    /**
+     * Doplní rečníkov z časových značiek aj príspevku, ktorý už osobu má.
+     * Vráti ID novo priradených osôb.
+     *
+     * @return array<int, int>
+     */
+    public function addTimestampSpeakers(Post $post): array
+    {
+        $linked = DB::table('person_post')->where('post_id', $post->id)->pluck('person_id')->all();
+        $new = array_values(array_diff($this->timestampSpeakers($this->description($post), $linked), $linked));
+        $this->store($post, array_fill_keys($new, 'description'));
+
+        return $new;
+    }
+
+    /**
+     * Rečníci z riadkov „01:11 - Meno Priezvisko - svedectvo" a
+     * „01:11 - Svedectvo: Meno Priezvisko". Neznáme meno sa založí, len ak
+     * je jedno z oboch slov krstné meno. Poradie ostáva ako v popise — pri
+     * cudzích menách („Caryl Andrew") sa z neho nedá spoľahlivo určiť.
+     *
+     * @param  array<int, int>  $found  už priradené osoby
+     * @return array<int, int>
+     */
+    protected function timestampSpeakers(string $description, array $found): array
+    {
+        $ids = [];
+        foreach (explode("\n", $description) as $line) {
+            // Na jednom riadku býva aj viac značiek za sebou.
+            $parts = preg_split('~(?<!\d)(?:\d{1,2}:)?\d{1,3}:\d{2}(?!\d)~', $line);
+            foreach (array_slice($parts, 1) as $part) {
+                $part = preg_replace('~^[\s\-–—|]+|[\s\-–—|.,;]+$~u', '', $part);
+                if (! preg_match('~^('.self::FULL_NAME.')\s*[-–—]\s*(?i:'.self::SPEECH.')$~u', $part, $m)
+                    && ! preg_match('~^(?i:'.self::SPEECH.')[^-–—:]{0,40}[-–—:]\s*('.self::FULL_NAME.')$~u', $part, $m)) {
+                    continue;
+                }
+
+                $name = preg_replace('/\s+/u', ' ', $m[1]);
+                $id = $this->find($name);
+                if ($id === null) {
+                    $known = array_intersect_key(array_flip(explode(' ', $this->normalize($name))), $this->firstNames());
+                    if ($known === [] || $this->resembles($name, [...$found, ...$ids])) {
+                        continue;
+                    }
+                    $id = $this->create($name);
+                }
+                $ids[$id] = $id;
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    /**
+     * Meno je zrejme len iná podoba už priradenej osoby: preklep („Bakóci")
+     * alebo domáce meno s rovnakým priezviskom („Julo Slovák").
+     *
+     * @param  array<int, int>  $ids
+     */
+    protected function resembles(string $name, array $ids): bool
+    {
+        $name = $this->normalize($name);
+        $words = explode(' ', $name);
+
+        foreach (DB::table('persons')->whereIn('id', $ids)->pluck('normalized_name') as $other) {
+            $otherWords = explode(' ', (string) $other);
+            if (levenshtein($name, (string) $other) <= 1
+                || (end($words) === end($otherWords) && substr($words[0], 0, 2) === substr($otherWords[0], 0, 2))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Osoby, ktorých meno sa v texte nachádza. @return array<int, int> */
@@ -415,8 +504,11 @@ class PersonDetector
         return Person::normalize($text);
     }
 
-    /** @return array<int, int> */
-    protected function askAi(Post $post, string $title, string $description): array
+    /**
+     * @param  array<int, int>  $found  osoby, ktoré už našli pravidlá
+     * @return array<int, int>
+     */
+    protected function askAi(Post $post, string $title, string $description, array $found = []): array
     {
         $model = (string) config('openai.summary_model');
 
@@ -455,14 +547,18 @@ class PersonDetector
             if (count(explode(' ', $name)) < 2 || mb_strlen($name) > 80) {
                 continue;
             }
-            $ids[] = $this->findOrCreate($name);
+            $id = $this->find($name);
+            if ($id === null && $this->resembles($name, $found)) {
+                continue;
+            }
+            $ids[] = $id ?? $this->create($name);
         }
 
         return array_values(array_unique($ids));
     }
 
-    /** Existujúca osoba podľa mena alebo inej podoby mena, inak nová neoverená. */
-    protected function findOrCreate(string $name): int
+    /** Existujúca osoba podľa mena alebo inej podoby mena. */
+    protected function find(string $name): ?int
     {
         $normalized = Person::normalize($name);
 
@@ -474,10 +570,14 @@ class PersonDetector
             ?? DB::table('person_aliases')->join('persons', 'persons.id', '=', 'person_aliases.person_id')
                 ->where('person_aliases.normalized_name', $normalized)->whereNull('persons.deleted_at')
                 ->value('persons.id');
-        if ($id !== null) {
-            return $id;
-        }
 
+        return $id === null ? null : (int) $id;
+    }
+
+    /** Nová neoverená osoba. */
+    protected function create(string $name): int
+    {
+        $normalized = Person::normalize($name);
         $parts = explode(' ', $name);
         $last = array_pop($parts);
         $slug = Str::slug($name) ?: 'osoba';
