@@ -174,6 +174,68 @@ class PersonDetectorTest extends TestCase
         }
     }
 
+    public function test_dlhsie_priezvisko_nie_je_sklonovany_tvar_kratsieho(): void
+    {
+        $this->person('Pavol Huda');
+        $this->person('Martin Jara');
+
+        foreach (['Pavol Hudák Homília', 'o. Martin Jarábek', 'Homília – Hudák Pavol', 'Páter Hudák'] as $title) {
+            $this->assertSame([], $this->detect(Post::factory()->create(['title' => $title])), $title);
+        }
+    }
+
+    public function test_pady_priezviska_a_manzelia_v_mnoznom_cisle(): void
+    {
+        $steiner = $this->person('Michal Steiner');
+        $zsolnai = $this->person('Pavol Zsolnai');
+
+        foreach (['Michal Steinerovci', 'S Michalom Steinerom', 'Dom Michala Steinerovho'] as $title) {
+            $this->assertSame([$steiner->id => 'title'], $this->detect(Post::factory()->create(['title' => $title])), $title);
+        }
+        $this->assertSame([$zsolnai->id => 'title'], $this->detect(Post::factory()->create(['title' => 'Kázeň Pavla / Pavol Zsolnaiho slovo'])));
+    }
+
+    public function test_ozdobne_pismena_v_popise(): void
+    {
+        $person = $this->person('Jana Sedláková');
+        $post = Post::factory()->create(['title' => 'Minikonferencia', 'body' => '<p>Naši hostia: 𝗝𝗮𝗻𝗮 𝗦𝗲𝗱𝗹𝗮́𝗸𝗼𝘃𝗮́</p>']);
+
+        $this->assertSame([$person->id => 'description'], $this->detect($post));
+    }
+
+    public function test_popis_len_s_menom_plati_aj_ked_sa_opakuje(): void
+    {
+        $person = $this->person('Festus Nsoha');
+        $canal = Canal::factory()->create();
+        Post::factory()->count(2)->create(['canal_id' => $canal->id, 'body' => '<p>Festus Nsoha</p>']);
+
+        $post = Post::factory()->create(['canal_id' => $canal->id, 'title' => 'Sunday meeting', 'body' => '<p>Festus Nsoha</p>']);
+
+        $this->assertSame([$person->id => 'description'], $this->detect($post));
+    }
+
+    public function test_autor_piesne_vo_videu_nevystupuje(): void
+    {
+        $this->person('Pavel Helan');
+        $post = Post::factory()->create(['title' => 'Ranné zamyslenie', 'body' => '<p>Pieseň: Buď se mnou (Pavel Helan)</p><p>Hudba a text: Pavel Helan</p>']);
+
+        $this->assertSame([], $this->detect($post));
+    }
+
+    public function test_ai_meno_v_opacnom_poradi_nezalozi_duplicitu(): void
+    {
+        config(['openai.api_key' => 'test-key']);
+        Setting::set(PersonDetector::SETTING_ENABLED, 1);
+        Setting::set(PostSummarizer::SETTING_LIMIT, 0);
+        $existing = $this->person('Berta Csongor');
+        OpenAI::fake([CreateResponse::fake([
+            'choices' => [['message' => ['content' => '{"speakers": ["Csongor Berta"]}']]],
+        ])]);
+
+        $this->assertSame([$existing->id => 'ai'], $this->detect(Post::factory()->create(['title' => 'Svedectvo', 'body' => '<p>Hosť večera.</p>'])));
+        $this->assertSame(1, Person::count());
+    }
+
     public function test_opakovana_kontrola_priradi_stare_videa_podla_nazvu(): void
     {
         $post = Post::factory()->create(['title' => 'EVANJELIUM NA DNES: VLADYKA JONÁŠ MAXIM', 'body' => '<p>Káže Ján Buc.</p>']);

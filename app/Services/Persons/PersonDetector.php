@@ -33,6 +33,15 @@ class PersonDetector
 
     public const CONFIDENCE = ['title' => 90, 'ai' => 75, 'description' => 70, 'canal' => 60];
 
+    /**
+     * Pádové a privlastňovacie koncovky za koreňom priezviska. Ľubovoľné
+     * písmená nestačia: „Huda" by sa našiel v „Hudák" a „Mikula" v „Mikuláš".
+     */
+    protected const ENDING = '(?:ov(?:a|e|i|o|u|y|ej|ou|om|ym|ho|mu|ych|ymi|ci|cov|ia)?|[eiy]ho|[eiy]mu|ym|im|om|em|ej|ou|ych|ymi|ci|cov|com|ia|iu|iem|a|e|i|o|u|y)?';
+
+    /** Riadok popisu s autorom piesne alebo členom štábu („Pieseň: …"). */
+    protected const CREDIT_LINE = '~^\W*(?:pieseň|píseň|skladba|hudba|aranžmán\w*|kamera|strih|střih|zvuk|réžia|režie|grafika|foto|technická (?:podpora|spolupráca))\b[^:]{0,30}:~iu';
+
     /** @var array<int, array{id: int, patterns: array<int, string>}>|null */
     protected ?array $matchers = null;
 
@@ -57,7 +66,7 @@ class PersonDetector
         $found = [];
 
         if (! DB::table('person_post')->where('post_id', $post->id)->exists()) {
-            $title = (string) $post->title;
+            $title = $this->fold((string) $post->title);
             $description = $allowDescription ? $this->description($post) : '';
 
             foreach ($this->match($title) as $id) {
@@ -178,7 +187,7 @@ class PersonDetector
             $hits = [];
             for ($cut = 0; $cut <= 3 && mb_strlen($word) - $cut >= 4; $cut++) {
                 $stem = $cut ? mb_substr($word, 0, -$cut) : $word;
-                if (isset($surnames[$stem])) {
+                if (isset($surnames[$stem]) && preg_match('~^'.self::ENDING.'$~', substr($word, strlen($stem)))) {
                     $hits[$surnames[$stem]] = $this->surnameInfo[$surnames[$stem]];
                 }
             }
@@ -292,9 +301,33 @@ class PersonDetector
                 $repeated[$line] = ($repeated[$line] ?? 0) + 1;
             }
         }
-        $lines = array_filter($lines, fn ($line) => ($repeated[$line] ?? 0) < 2);
+        // Popis, ktorý je celý len menom osoby, hovorí o tomto videu, aj keď
+        // sa opakuje — ten istý kazateľ tam slúžil viackrát.
+        if (count($lines) !== 1 || ! $this->isPersonName(reset($lines))) {
+            $lines = array_filter($lines, fn ($line) => ($repeated[$line] ?? 0) < 2);
+        }
+        // Autori piesne a technický štáb vo videu nevystupujú.
+        $lines = array_filter($lines, fn ($line) => ! preg_match(self::CREDIT_LINE, $line));
 
         return mb_substr(implode("\n", $lines), 0, 2000);
+    }
+
+    /** Riadok je presne meno (alebo iná podoba mena) známej osoby. */
+    protected function isPersonName(string $line): bool
+    {
+        $name = $this->normalize($line);
+
+        return DB::table('persons')->where('normalized_name', $name)->whereNull('deleted_at')->exists()
+            || DB::table('person_aliases')->where('normalized_name', $name)->exists();
+    }
+
+    /**
+     * Ozdobné písmená („𝗝𝗮𝗻𝗮 𝗦𝗲𝗱𝗹𝗮́𝗸𝗼𝘃𝗮́") a rozložená diakritika na
+     * obyčajné znaky.
+     */
+    protected function fold(string $text): string
+    {
+        return \Normalizer::normalize($text, \Normalizer::FORM_KC) ?: $text;
     }
 
     /** @return array<int, string> */
@@ -302,7 +335,7 @@ class PersonDetector
     {
         $text = html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $body)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-        return array_values(array_filter(array_map('trim', preg_split('/\R+/u', $text)), fn ($line) => $line !== ''));
+        return array_values(array_filter(array_map('trim', preg_split('/\R+/u', $this->fold($text))), fn ($line) => $line !== ''));
     }
 
     /** Osoba, ktorej osobný kanál video zverejnil. */
@@ -337,8 +370,8 @@ class PersonDetector
             if (mb_strlen($last) >= 3 && $first !== '') {
                 $f = $this->stem(explode(' ', $first)[0]);
                 $l = $this->stem($last);
-                $patterns[] = '~\b'.$f.'\w{0,4}\s+'.$l.'\w{0,4}\b~u';
-                $patterns[] = '~\b'.$l.'\w{0,4}\s+'.$f.'\w{0,4}\b~u';
+                $patterns[] = '~\b'.$f.'\w{0,4}\s+'.$l.self::ENDING.'\b~u';
+                $patterns[] = '~\b'.$l.self::ENDING.'\s+'.$f.'\w{0,4}\b~u';
                 $keys[] = $this->key($last);
             }
 
@@ -433,7 +466,11 @@ class PersonDetector
     {
         $normalized = Person::normalize($name);
 
-        $id = DB::table('persons')->where('normalized_name', $normalized)->whereNull('deleted_at')->value('id')
+        // Aj v poradí „Priezvisko Meno".
+        $words = explode(' ', $normalized);
+        $reversed = count($words) === 2 ? $words[1].' '.$words[0] : $normalized;
+
+        $id = DB::table('persons')->whereIn('normalized_name', [$normalized, $reversed])->whereNull('deleted_at')->value('id')
             ?? DB::table('person_aliases')->join('persons', 'persons.id', '=', 'person_aliases.person_id')
                 ->where('person_aliases.normalized_name', $normalized)->whereNull('persons.deleted_at')
                 ->value('persons.id');
