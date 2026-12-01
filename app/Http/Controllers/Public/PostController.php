@@ -39,7 +39,15 @@ class PostController extends Controller
             return redirect()->to(request()->fullUrlWithQuery(['page' => null]), 301);
         }
 
-        $posts = $this->post->postsInSection(PostSection::Front)->filter($filters)->paginate(30);
+        // Základný výpis (bez hľadania a prepínačov) nesie krátke videá
+        // v samostatnom páse, aby nezahltili mriežku. Hľadanie a prepínače
+        // ich ukazujú spolu so všetkým ostatným.
+        $isDefault = collect($filters->getFilters())->filter(fn ($value) => filled($value))->isEmpty();
+
+        $posts = $this->post->postsInSection(PostSection::Front)
+            ->when($isDefault, fn ($query) => $query->notShortVideo())
+            ->filter($filters)
+            ->paginate(30);
 
         if ($posts->currentPage() > 1 && $posts->isEmpty()) {
             $last = $posts->lastPage();
@@ -50,6 +58,13 @@ class PostController extends Controller
         return view('posts.index', [
             'posts' => $posts,
             'persons' => $posts->currentPage() === 1 ? $this->matchingPersons() : collect(),
+            'shorts' => $isDefault && $posts->currentPage() === 1
+                ? $this->post->postsInSection(PostSection::Front)
+                    ->shortVideo()
+                    ->latest()
+                    ->limit((int) config('buffer.shorts.shelf_limit'))
+                    ->get()
+                : collect(),
         ]);
     }
 

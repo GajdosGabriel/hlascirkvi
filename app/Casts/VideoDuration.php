@@ -7,6 +7,24 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 
 class VideoDuration implements CastsAttributes
 {
+    /** Trvanie ISO 8601 (PT1M5S) v sekundách; null, keď sa nedá určiť alebo je nulové. */
+    public static function seconds(?string $value): ?int
+    {
+        if (! $value) {
+            return null;
+        }
+
+        try {
+            $duration = new DateInterval($value);
+        } catch (\Exception $e) {
+            return null;
+        }
+
+        $seconds = $duration->d * 86400 + $duration->h * 3600 + $duration->i * 60 + $duration->s;
+
+        return $seconds > 0 ? $seconds : null;
+    }
+
     /**
      * Cast the given value.
      *

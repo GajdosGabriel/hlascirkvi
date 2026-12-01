@@ -15,6 +15,7 @@ class BufferPublisher extends Command
      */
     protected $signature = 'PublisherBufferVideo
         {--force : Zverejní ďalší príspevok hneď, bez ohľadu na plán}
+        {--shorts : Iba dávka krátkych videí, hneď}
         {--plan : Iba vypíše dnešný plán, nič nezverejní}';
 
     /**
@@ -34,7 +35,26 @@ class BufferPublisher extends Command
         if ($this->option('plan')) {
             $this->renderStatus($status);
 
+            $shorts = $buffer->shortsStatus();
+            $this->line(sprintf(
+                'Krátke videá: čaká %d, dnes vyšlo %d, dávky o %s.',
+                $shorts['waiting'],
+                $shorts['done_today'],
+                collect($shorts['times'])->map->format('H:i')->implode(', ')
+            ));
+
             return self::SUCCESS;
+        }
+
+        if ($this->option('shorts')) {
+            $this->info(sprintf('Zverejnených krátkych videí: %d.', $buffer->shorts(true)->count()));
+
+            return self::SUCCESS;
+        }
+
+        // --force je ručný zásah do hlavného frontu, dávku krátkych nespúšťa.
+        if (! $this->option('force') && ($shorts = $buffer->shorts())->isNotEmpty()) {
+            $this->info(sprintf('Zverejnených krátkych videí: %d.', $shorts->count()));
         }
 
         $post = $buffer->handler((bool) $this->option('force'));

@@ -41,7 +41,7 @@ class PostSummarize extends Command
         } else {
             $query->published()
                 ->whereNull('summary_generated_at')
-                ->whereNotNull('video_id')->whereIn('id', BufferPublication::query()->select('post_id'))
+                ->whereNotNull('video_id')->whereIn('id', BufferPublication::query()->where('is_short', false)->select('post_id'))
                 ->latest('id')
                 ->limit($this->option('limit') ? (int) $this->option('limit') : $summarizer->batchSize());
         }

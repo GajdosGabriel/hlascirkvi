@@ -18,6 +18,7 @@ use App\Services\Buffer\PublishPlan;
 use App\Services\SystemLog\Recorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,6 +30,10 @@ use Throwable;
  * najbližší slot z denného plánu — pozri App\Services\Buffer\PublishPlan
  * a config/buffer.php. Väčšina behov teda skončí bez zásahu a v zozname
  * pribúda po jednom v nepravidelných časoch.
+ *
+ * Krátke videá (config buffer.shorts) idú mimo tohto plánu: majú vlastný front,
+ * nerátajú sa do dennej kvóty a vychádzajú po dávkach v pevných časoch — pozri
+ * shorts().
  */
 class Buffer
 {
@@ -73,6 +78,149 @@ class Buffer
     }
 
     /**
+     * Dávka krátkych videí. Vyjde najviac jedna za každý čas z configu; po
+     * výpadku cronu sa dobehne len posledný zmeškaný, nie všetky naraz.
+     *
+     * @return Collection<int, Post> zverejnené videá; prázdne, ak sa nemá čo diať
+     */
+    public function shorts(bool $force = false): Collection
+    {
+        $now = CarbonImmutable::now();
+        $slot = $force ? $now : $this->shortSlots($now)->last(fn (CarbonImmutable $time) => $time->lte($now));
+
+        if ($slot === null || (! $force && $this->shortBatchDone($slot))) {
+            return collect();
+        }
+
+        $published = collect();
+
+        foreach ($this->pickShorts($now) as $index => $choice) {
+            $post = Post::find($choice->id);
+
+            if ($post === null) {
+                continue;
+            }
+
+            try {
+                // O sekundu staršie každé ďalšie — pás drží poradie výberu.
+                $published->push($this->publish($post, $now->subSeconds($index), $choice->archive, $slot, true));
+            } catch (Throwable $e) {
+                Log::error('Buffer: zverejnenie krátkeho videa zlyhalo', [
+                    'post_id' => $post->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $published;
+    }
+
+    /**
+     * Stav frontu krátkych videí pre konzolu a admin.
+     *
+     * @return array{waiting:int, done_today:int, times:list<CarbonImmutable>, next_slot:?CarbonImmutable}
+     */
+    public function shortsStatus(?CarbonImmutable $now = null): array
+    {
+        $now = $now ?: CarbonImmutable::now();
+        $slots = $this->shortSlots($now);
+        $due = $slots->last(fn (CarbonImmutable $time) => $time->lte($now));
+
+        return [
+            'waiting' => $this->post->countWaitingPosts(true),
+            'done_today' => BufferPublication::onDate($now)->where('is_short', true)->count(),
+            'times' => $slots->all(),
+            // Dozretá a ešte nevydaná dávka vyjde pri najbližšom behu.
+            'next_slot' => $due !== null && ! $this->shortBatchDone($due)
+                ? $due
+                : $slots->first(fn (CarbonImmutable $time) => $time->gt($now)),
+        ];
+    }
+
+    /** @return Collection<int, CarbonImmutable> */
+    protected function shortSlots(CarbonImmutable $now): Collection
+    {
+        return collect(config('buffer.shorts.times'))
+            ->sort()
+            ->values()
+            ->map(fn (string $time) => $now->setTimeFromTimeString($time));
+    }
+
+    protected function shortBatchDone(CarbonImmutable $slot): bool
+    {
+        return BufferPublication::onDate($slot)
+            ->where('is_short', true)
+            ->where('slot_at', '>=', $slot)
+            ->exists();
+    }
+
+    /**
+     * Zloženie dávky: pár najstarších z archívu, zvyšok čerstvé. Kanály sa
+     * striedajú (prvý je ten, z ktorého sa najdlhšie nič krátke neukázalo)
+     * a žiadny nedostane viac ako svoj strop na dávku. Keď jedna kôpka
+     * nestačí, doplní ju druhá.
+     */
+    protected function pickShorts(CarbonImmutable $now): Collection
+    {
+        $size = max(0, (int) config('buffer.shorts.per_batch'));
+        $perCanal = max(1, (int) config('buffer.shorts.max_per_canal'));
+        $freshSince = $now->subDays((int) config('buffer.archive_after_days'))->toDateTimeString();
+
+        [$archive, $fresh] = $this->post->waitingShorts()
+            ->map(function ($post) use ($freshSince) {
+                $post->archive = $post->created_at < $freshSince;
+
+                return $post;
+            })
+            ->partition(fn ($post) => $post->archive);
+
+        $lastShown = BufferPublication::where('is_short', true)
+            ->selectRaw('canal_id, max(slot_at) as shown_at')
+            ->groupBy('canal_id')
+            ->pluck('shown_at', 'canal_id');
+
+        // Najprv prvé video z každého kanála, až potom druhé.
+        $turns = [];
+        $fresh = $fresh->values()
+            ->each(function ($post) use (&$turns) {
+                $post->turn = $turns[$post->canal_id] = ($turns[$post->canal_id] ?? 0) + 1;
+            })
+            ->sortBy([
+                fn ($a, $b) => $a->turn <=> $b->turn,
+                fn ($a, $b) => ($lastShown[$a->canal_id] ?? '') <=> ($lastShown[$b->canal_id] ?? ''),
+                fn ($a, $b) => $a->created_at <=> $b->created_at,
+            ]);
+
+        $picked = collect();
+        $used = [];
+
+        $take = function (Collection $candidates, int $limit) use ($picked, &$used, $perCanal, $size) {
+            foreach ($candidates as $post) {
+                if ($limit <= 0 || $picked->count() >= $size) {
+                    return;
+                }
+
+                if ($picked->has($post->id) || ($used[$post->canal_id] ?? 0) >= $perCanal) {
+                    continue;
+                }
+
+                $picked->put($post->id, $post);
+                $used[$post->canal_id] = ($used[$post->canal_id] ?? 0) + 1;
+                $limit--;
+            }
+        };
+
+        $archiveShare = min($size, max(0, (int) config('buffer.shorts.archive_per_batch')));
+
+        $take($fresh, $size - $archiveShare);
+        $take($archive, $archiveShare);
+        $take($fresh, $size);
+        $take($archive, $size);
+
+        return $picked->values();
+    }
+
+    /**
      * Stav pre dnešok — pre konzolu aj pre admin výpis buffera.
      *
      * @return array{waiting:int, done_today:int, archive_today:int, inflow:float,
@@ -84,7 +232,7 @@ class Buffer
         $now = $now ?: CarbonImmutable::now();
 
         $waiting = $this->post->countWaitingPosts();
-        $today = BufferPublication::onDate($now)->orderBy('slot_at')->get();
+        $today = BufferPublication::onDate($now)->where('is_short', false)->orderBy('slot_at')->get();
         $doneToday = $today->count();
 
         // Plán sa počíta z frontu na začiatku dňa (čakajúce + dnes vydané),
@@ -120,7 +268,7 @@ class Buffer
         // podľa dňa vydania, rozpúšťanie archívu by si nafúklo prítok samo
         // sebou a v dennej kvóte by archívu neostal ani slot.
         $arrived = $this->post->countWaitingPostsSince($since)
-            + BufferPublication::where('arrived_at', '>=', $since)->count();
+            + BufferPublication::where('is_short', false)->where('arrived_at', '>=', $since)->count();
 
         return $arrived / $days;
     }
@@ -239,6 +387,7 @@ class Buffer
         $limit = (int) config('buffer.max_per_canal');
 
         $publishedToday = BufferPublication::onDate($now)
+            ->where('is_short', false)
             ->selectRaw('canal_id, count(*) as pocet')
             ->groupBy('canal_id')
             ->pluck('pocet', 'canal_id');
@@ -257,7 +406,7 @@ class Buffer
             return $canals->values();
         }
 
-        $last = BufferPublication::onDate($now)->orderByDesc('id')->value('canal_id');
+        $last = BufferPublication::onDate($now)->where('is_short', false)->orderByDesc('id')->value('canal_id');
 
         return $canals
             ->reject(fn ($canal) => $canal->canal_id == $last)
@@ -279,24 +428,33 @@ class Buffer
         return $now;
     }
 
-    protected function publish(Post $post, CarbonImmutable $at, bool $archive = false): Post
-    {
+    protected function publish(
+        Post $post,
+        CarbonImmutable $at,
+        bool $archive = false,
+        ?CarbonImmutable $slot = null,
+        bool $short = false
+    ): Post {
         // Zverejnenie prepíše created_at časom vydania, tak si čas importu
         // odložíme skôr, než sa stratí.
         $arrivedAt = $post->created_at;
 
         // Titulky a AI spracujeme pred vydaním, mimo databázovej transakcie.
-        $this->prepareSummary($post);
+        // Z krátkeho videa nie je čo zhŕňať.
+        if (! $short) {
+            $this->prepareSummary($post);
+        }
         $this->preparePersons($post);
 
-        $post = DB::transaction(function () use ($post, $at, $archive, $arrivedAt) {
+        $post = DB::transaction(function () use ($post, $at, $archive, $arrivedAt, $slot, $short) {
             $this->post->publishPost($post, $at);
 
             BufferPublication::create([
                 'post_id' => $post->id,
                 'canal_id' => $post->canal_id,
-                'slot_at' => $at,
+                'slot_at' => $slot ?? $at,
                 'archive' => $archive,
+                'is_short' => $short,
                 'arrived_at' => $arrivedAt,
             ]);
 
@@ -306,7 +464,7 @@ class Buffer
         Recorder::info('buffer', 'published', (string) $post->title,
             status: 'ok',
             subject: $post,
-            context: ['canal_id' => $post->canal_id, 'archive' => $archive ?: null, 'at' => $at->toDateTimeString()],
+            context: ['canal_id' => $post->canal_id, 'archive' => $archive ?: null, 'short' => $short ?: null, 'at' => $at->toDateTimeString()],
         );
 
         return $post;

@@ -16,6 +16,7 @@ class BufferPublication extends Model
         'slot_at' => 'datetime',
         'arrived_at' => 'datetime',
         'archive' => 'boolean',
+        'is_short' => 'boolean',
     ];
 
     /** @return BelongsTo<Post, $this> */

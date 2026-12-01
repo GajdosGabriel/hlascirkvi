@@ -178,7 +178,16 @@
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-3" data-post-grid>
                     @forelse ($posts as $post)
                         @include('posts.card-front')
+
+                        {{-- Pás krátkych videí po šiestich kartách (dva rady na
+                             desktope, tri na mobile), pri kratšom výpise na jeho konci. --}}
+                        @if ($loop->iteration === min(6, $loop->count) && $shorts->isNotEmpty())
+                            @include('posts._shorts-shelf')
+                        @endif
                     @empty
+                        @if ($shorts->isNotEmpty())
+                            @include('posts._shorts-shelf')
+                        @else
                         <div class="col-span-full rounded-lg border border-dashed border-(--ar-line) bg-white px-4 py-10 text-center text-sm text-gray-500">
                             <p>Pre tento výber sme nenašli žiadny príspevok.</p>
                             @if ($search !== '' || $active)
@@ -186,6 +195,7 @@
                                 <a href="{{ route('posts.index') }}" class="ar-tab mt-4">Zobraziť najnovšie príspevky</a>
                             @endif
                         </div>
+                        @endif
                     @endforelse
                 </div>
 
@@ -275,6 +285,15 @@
                     if (title) title.focus({ preventScroll: true });
                 })
                 .catch(function () { window.location.href = link.href; });
+        });
+
+        // Šípky pásu krátkych videí posunú riadok takmer o jeho šírku.
+        document.addEventListener('click', function (e) {
+            var button = e.target.closest('[data-shorts-scroll]');
+            if (!button) return;
+
+            var track = button.closest('[data-shorts]').querySelector('[data-shorts-track]');
+            track.scrollBy({ left: Number(button.dataset.shortsScroll) * track.clientWidth * .85, behavior: 'smooth' });
         });
 
         window.addEventListener('load', function () {

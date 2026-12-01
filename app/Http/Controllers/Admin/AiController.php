@@ -60,7 +60,7 @@ class AiController extends Controller
         $waiting = Post::query()
             ->published()
             ->whereNull('summary_generated_at')
-            ->whereNotNull('video_id')->whereIn('id', BufferPublication::query()->select('post_id'))
+            ->whereNotNull('video_id')->whereIn('id', BufferPublication::query()->where('is_short', false)->select('post_id'))
             ->count();
 
         return view('admins.ai', [

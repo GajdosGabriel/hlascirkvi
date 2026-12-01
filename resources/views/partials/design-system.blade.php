@@ -70,6 +70,40 @@
     }
     .ar-card:hover .ar-thumb { transform: scale(1.04); }
 
+    /* Pás krátkych videí na titulke: jeden riadok kariet na výšku, posúva sa
+       do strany. Karta orezaná okrajom napovedá, že pás pokračuje. */
+    .ar-shorts {
+        display: flex;
+        gap: .75rem;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+    .ar-shorts::-webkit-scrollbar { display: none; }
+    .ar-short {
+        flex: 0 0 9rem;
+        min-width: 0;
+        scroll-snap-align: start;
+    }
+    @media (min-width: 768px) {
+        .ar-short { flex-basis: 10.5rem; }
+    }
+    .ar-short__frame {
+        position: relative;
+        display: block;
+        aspect-ratio: 9 / 16;
+        overflow: hidden;
+        border-radius: .75rem;
+        background: var(--ar-paper-deep);
+    }
+    .ar-short__frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .35s ease;
+    }
+    .ar-short a:hover img { transform: scale(1.04); }
+
     /* Titulky v kartách musia končiť na pevnom počte riadkov, inak dlhý
        názov roztiahne jednu bunku mriežky nad ostatné. */
     .ar-clamp-2,

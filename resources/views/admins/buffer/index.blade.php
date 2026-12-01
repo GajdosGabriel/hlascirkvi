@@ -47,6 +47,23 @@
                 </ol>
             </x-dashboard.panel>
 
+            <x-dashboard.panel title="Krátke videá" class="mb-6">
+                <x-slot name="note">
+                    čaká {{ $num($shorts['waiting']) }} · dnes vyšlo {{ $shorts['done_today'] }}
+                </x-slot>
+
+                <p class="text-sm text-(--ar-ink-soft)">
+                    Videá do {{ (int) config('buffer.shorts.max_seconds') }} sekúnd sa nerátajú do plánu vyššie.
+                    Vychádzajú po {{ (int) config('buffer.shorts.per_batch') }} o
+                    {{ collect($shorts['times'])->map->format('H:i')->implode(' a ') }}.
+                    @if ($shorts['next_slot'])
+                        Najbližšia dávka dnes o {{ $shorts['next_slot']->format('H:i') }}.
+                    @else
+                        Dnešné dávky sú za nami.
+                    @endif
+                </p>
+            </x-dashboard.panel>
+
             <div class="grid gap-6 lg:grid-cols-12">
                 <div class="min-w-0 lg:col-span-8">
                     @if ($filteredCanal)

@@ -73,6 +73,13 @@ class Post extends Model
 
         // Zmenený popis znamená neplatné zhrnutie. Vynulovaný čas vráti
         // príspevok do fronty príkazu posts:summarize.
+        // Sekundy popri ISO trvaní — podľa nich sa delia krátke a dlhé videá.
+        static::saving(function (Post $post) {
+            if ($post->isDirty('video_duration')) {
+                $post->video_seconds = VideoDuration::seconds($post->getAttributes()['video_duration'] ?? null);
+            }
+        });
+
         static::updating(function (Post $post) {
             if ($post->isDirty('body') && ! $post->isDirty('summary_generated_at')) {
                 $post->summary = null;
@@ -157,6 +164,20 @@ class Post extends Model
     public function scopeUnpublished($query)
     {
         return $query->whereNull('published_at');
+    }
+
+    /** Krátke videá (config buffer.shorts) — majú vlastný front aj pás na titulke. */
+    public function scopeShortVideo($query)
+    {
+        return $query->whereBetween('posts.video_seconds', [1, (int) config('buffer.shorts.max_seconds')]);
+    }
+
+    /** Všetko ostatné vrátane článkov a videí s neznámym trvaním. */
+    public function scopeNotShortVideo($query)
+    {
+        return $query->where(fn ($query) => $query
+            ->whereNull('posts.video_seconds')
+            ->orWhere('posts.video_seconds', '>', (int) config('buffer.shorts.max_seconds')));
     }
 
     /** Príspevky jedného výpisu — úvodná stránka, prenosy, konferencie. */

@@ -97,9 +97,19 @@ class EloquentPostRepository extends AbstractRepository implements PostRepositor
      * organization) aj $appends, takže načítanie modelov len kvôli počtu by
      * spustilo niekoľko dopytov na každý riadok.
      */
-    protected function waitingPostsQuery()
+    protected function waitingPostsQuery(bool $shorts = false)
     {
+        $max = (int) config('buffer.shorts.max_seconds');
+
         return \DB::table('posts')
+            // Krátke a ostatné videá čakajú v oddelených frontoch.
+            ->when(
+                $shorts,
+                fn ($query) => $query->whereBetween('posts.video_seconds', [1, $max]),
+                fn ($query) => $query->where(fn ($query) => $query
+                    ->whereNull('posts.video_seconds')
+                    ->orWhere('posts.video_seconds', '>', $max))
+            )
             ->whereNull('posts.deleted_at')
             ->where('posts.youtube_blocked', 0)
             ->where(fn ($query) => $query->whereNull('posts.video_available')->orWhere('posts.video_available', true))
@@ -111,9 +121,18 @@ class EloquentPostRepository extends AbstractRepository implements PostRepositor
                 ->select('id'));
     }
 
-    public function countWaitingPosts()
+    public function countWaitingPosts(bool $shorts = false)
     {
-        return $this->waitingPostsQuery()->count();
+        return $this->waitingPostsQuery($shorts)->count();
+    }
+
+    /** Čakajúce krátke videá od najstaršieho — front je malý, vyberá sa z neho v PHP. */
+    public function waitingShorts()
+    {
+        return $this->waitingPostsQuery(true)
+            ->orderBy('posts.created_at')
+            ->orderBy('posts.id')
+            ->get(['posts.id', 'posts.canal_id', 'posts.created_at']);
     }
 
     /**
@@ -151,6 +170,10 @@ class EloquentPostRepository extends AbstractRepository implements PostRepositor
             ->where('posts.section', PostSection::Front->value)
             ->whereNotNull('posts.published_at')
             ->whereNull('posts.deleted_at')
+            // Krátke video nemá kanál posunúť na koniec radu ostatných.
+            ->where(fn ($query) => $query
+                ->whereNull('posts.video_seconds')
+                ->orWhere('posts.video_seconds', '>', (int) config('buffer.shorts.max_seconds')))
             ->whereIn('posts.canal_id', $canals->pluck('canal_id'))
             ->groupBy('posts.canal_id')
             ->selectRaw('posts.canal_id, max(posts.created_at) as last_published')
@@ -176,6 +199,7 @@ class EloquentPostRepository extends AbstractRepository implements PostRepositor
         return $this->entity->whereCanalId($canalId)
             ->unpublished()
             ->available()
+            ->notShortVideo()
             ->when($freshSince, fn ($query) => $query->where('created_at', '>=', $freshSince))
             ->orderBy('created_at')
             ->orderBy('id')

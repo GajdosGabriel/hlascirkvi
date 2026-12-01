@@ -34,6 +34,30 @@ return [
     ],
 
     /*
+     * Krátke videá (upútavky, útržky z kázní) majú vlastný front: do dennej
+     * kvóty vyššie sa nerátajú, nezaberajú miesto v mriežke a na titulke stoja
+     * v samostatnom vodorovnom páse. Vychádzajú po dávkach v pevných časoch.
+     */
+    'shorts' => [
+        // Krátke je video s trvaním najviac toľkoto sekúnd.
+        'max_seconds' => 120,
+
+        // Časy dávok. Musia ležať v čase, keď scheduler publisher spúšťa
+        // (App\Console\Kernel, 06:50 – 21:30).
+        'times' => ['11:45', '17:45'],
+
+        // Koľko videí v dávke a z toho koľko zo starého frontu (archive_after_days).
+        'per_batch' => 6,
+        'archive_per_batch' => 2,
+
+        // Najviac toľkoto videí z jedného kanála v jednej dávke.
+        'max_per_canal' => 2,
+
+        // Koľko najnovších ukáže pás na titulke.
+        'shelf_limit' => 18,
+    ],
+
+    /*
      * Najviac toľkoto príspevkov z jedného kanála za deň. Strop musí uniesť
      * aj najsilnejší kanál (Slovenský dohovor za rodinu vozí okolo piatich
      * videí denne), inak by mu front rástol donekonečna. Ak čaká jediný

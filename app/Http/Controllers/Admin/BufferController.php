@@ -39,6 +39,7 @@ class BufferController extends Controller
                 'canals' => $this->canalsWithUnpublishedPosts(),
                 // Kedy dnes publisher vypustí ďalší príspevok.
                 'status' => $buffer->status(),
+                'shorts' => $buffer->shortsStatus(),
             ]
         );
     }
