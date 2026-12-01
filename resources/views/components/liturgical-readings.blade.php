@@ -29,6 +29,18 @@
             </p>
         @endif
 
+        {{-- Pod lg (jeden stĺpec) je karta zbalená, inak by odsunula výpis
+             pod okraj displeja. Prepína sa zaškrtávacím políčkom, bez
+             JavaScriptu; na desktope je obsah vidno vždy. --}}
+        <input type="checkbox" id="liturgy-toggle" class="peer sr-only lg:hidden">
+        <label for="liturgy-toggle"
+               class="mt-2 flex cursor-pointer select-none items-center gap-1 py-1 text-sm font-semibold text-gray-800 peer-checked:[&>.liturgy-closed]:hidden peer-checked:[&>.liturgy-open]:inline peer-checked:[&>i]:rotate-180 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 lg:hidden">
+            <span class="liturgy-closed">Zobraziť čítania</span>
+            <span class="liturgy-open hidden">Skryť čítania</span>
+            <i class="ph ph-caret-down text-gray-500" aria-hidden="true"></i>
+        </label>
+
+        <div class="hidden peer-checked:block lg:block">
         <p class="mt-1 text-xs text-gray-500">{{ implode(' · ', $day->calendar->contextParts()) }}</p>
 
         @if ($section)
@@ -115,5 +127,6 @@
                 Do {{ $milestone['until'] }} ešte <strong>{{ $milestone['days_label'] }}</strong>
             @endif
         </p>
+        </div>
     </div>
 </x-cards.card>
