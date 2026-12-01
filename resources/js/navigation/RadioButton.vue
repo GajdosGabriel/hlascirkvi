@@ -47,7 +47,7 @@
     <div v-else class="relative">
         <button
             type="button"
-            class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-blue-100 transition-colors hover:bg-blue-800 hover:text-white"
+            class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-2 xl:px-3 text-sm font-medium text-blue-100 transition-colors hover:bg-blue-800 hover:text-white"
             :aria-expanded="open ? 'true' : 'false'"
             @click="toggle"
         >

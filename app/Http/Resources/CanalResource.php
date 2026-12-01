@@ -21,6 +21,7 @@ class CanalResource extends JsonResource
             'identity_mode_label' => $this->identity_mode?->label(),
             // Preklep 'avatgar' — v API tak bol avatar kanála vždy null.
             'avatar' => $this->avatar,
+            'avatarUrl' => $this->avatarUrl,
             'title' => $this->title,
             'street' => $this->street,
             'psc' => $this->psc,

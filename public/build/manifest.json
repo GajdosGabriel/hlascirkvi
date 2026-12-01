@@ -8,7 +8,7 @@
     "src": "node_modules/@phosphor-icons/web/src/regular/Phosphor.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DB2N1p1m.css",
+    "file": "assets/app-BA-eaNvK.css",
     "name": "app",
     "names": [
       "app.css"
@@ -17,7 +17,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Da23IfZl.js",
+    "file": "assets/app-CHA6jDGi.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

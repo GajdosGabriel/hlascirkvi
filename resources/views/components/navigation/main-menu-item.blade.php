@@ -5,7 +5,7 @@
 
     $classes = $variant === 'mobile'
         ? 'flex items-center gap-3 rounded-md px-3 py-2.5 text-base font-medium transition-colors'
-        : 'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors';
+        : 'flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-2 xl:px-3 text-sm font-medium transition-colors';
 
     $classes .= $isActive
         ? ' bg-blue-800 text-white'

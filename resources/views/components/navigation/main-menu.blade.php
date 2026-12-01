@@ -33,7 +33,7 @@
         <x-navigation.logo />
 
         {{-- Menu pre veľké obrazovky --}}
-        <div class="hidden items-center gap-1 lg:flex">
+        <div class="hidden items-center lg:flex xl:gap-1">
             @foreach ($navLinks as $link)
                 <x-navigation.main-menu-item :route="$link['route']" :badge="$link['badge'] ?? null">
                     <x-navigation.nav-icon :name="$link['icon']" />
