@@ -18,7 +18,10 @@ echo "==> migrácie"
 php artisan migrate --force
 
 echo "==> cache"
-php artisan cache:clear
+# cache:clear občas zlyhá, keď do súborovej cache počas mazania zapisuje web.
+# Beh nesmie skončiť tu — composer install vyššie zmazal config cache a ten
+# sa obnovuje až nižšie.
+php artisan cache:clear || php artisan cache:clear || echo "!! cache sa nepodarilo vymazať, pokračujem" >&2
 php artisan view:clear
 
 # config:cache aj route:cache najprv zmažú starý súbor a až potom zapíšu nový —
