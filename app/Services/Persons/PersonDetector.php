@@ -42,6 +42,19 @@ class PersonDetector
      */
     protected const ENDING = '(?:ov(?:a|e|i|o|u|y|ej|ou|om|ym|ho|mu|ych|ymi|ci|cov|ia)?|[eiy]ho|[eiy]mu|ym|im|om|em|ej|ou|ych|ymi|ci|cov|com|ia|iu|iem|a|e|i|o|u|y)?';
 
+    /**
+     * Krstné mená, ktorým v páde vypadne samohláska („Peter" – „Petra",
+     * „Pavol" – „Pavlom"): holý koreň mena ich nenájde.
+     */
+    protected const SHORTENED = ['peter' => 'petr', 'pavol' => 'pavl', 'pavel' => 'pavl', 'marek' => 'mark',
+        'karel' => 'karl', 'alexander' => 'alexandr', 'silvester' => 'silvestr'];
+
+    /**
+     * Koncovky priezviska po skrátenom tvare mena — len mužské, aby sa
+     * „Petra Nováková" nepripísala Petrovi Novákovi.
+     */
+    protected const MALE_ENDING = '(?:a|e|u|ovi|om|ho|mu|ym|im|em)?';
+
     /** Riadok popisu s autorom piesne alebo členom štábu („Pieseň: …"). */
     protected const CREDIT_LINE = '~^\W*(?:pieseň|píseň|skladba|hudba|aranžmán\w*|kamera|strih|střih|zvuk|réžia|režie|grafika|foto|technická (?:podpora|spolupráca))\b[^:]{0,30}:~iu';
 
@@ -461,6 +474,10 @@ class PersonDetector
                 $l = $this->stem($last);
                 $patterns[] = '~\b'.$f.'\w{0,4}\s+'.$l.self::ENDING.'\b~u';
                 $patterns[] = '~\b'.$l.self::ENDING.'\s+'.$f.'\w{0,4}\b~u';
+                $short = self::SHORTENED[explode(' ', $first)[0]] ?? null;
+                if ($short !== null && ! str_ends_with($last, 'ova')) {
+                    $patterns[] = '~\b'.$short.'(?:a|ovi|om|u)\s+'.$l.self::MALE_ENDING.'\b~u';
+                }
                 $keys[] = $this->key($last);
             }
 
@@ -547,7 +564,12 @@ class PersonDetector
             if (count(explode(' ', $name)) < 2 || mb_strlen($name) > 80) {
                 continue;
             }
-            $id = $this->find($name);
+            // Pápeži („Lev XIV"): vo videách sa o nich väčšinou len hovorí
+            // a ako osoba by zbierali každú správu s ich menom.
+            if (preg_match('~\s[IVXL]{2,}\.?$~', $name)) {
+                continue;
+            }
+            $id = $this->find($name) ?? $this->findShortened($name, $post->canal_id);
             if ($id === null && $this->resembles($name, $found)) {
                 continue;
             }
@@ -572,6 +594,36 @@ class PersonDetector
                 ->value('persons.id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Skrátené krstné meno („Ben Kroeske" je Benjamin Kroeske): rovnaké
+     * priezvisko u osoby, ktorá už v tomto kanáli vystupuje. Rozdiel aspoň
+     * troch písmen, aby sa „Jan" nezamenil s „Jana".
+     */
+    protected function findShortened(string $name, ?int $canalId): ?int
+    {
+        $words = explode(' ', Person::normalize($name));
+        if ($canalId === null || count($words) !== 2 || strlen($words[0]) < 3) {
+            return null;
+        }
+        [$first, $last] = $words;
+
+        $ids = DB::table('persons')
+            ->join('person_post', 'person_post.person_id', '=', 'persons.id')
+            ->join('posts', 'posts.id', '=', 'person_post.post_id')
+            ->where('posts.canal_id', $canalId)
+            ->whereNull('persons.deleted_at')
+            ->where('persons.normalized_name', 'like', $first.'% '.$last)
+            ->distinct()
+            ->get(['persons.id', 'persons.normalized_name'])
+            ->filter(function ($person) use ($first, $last) {
+                $other = explode(' ', $person->normalized_name);
+
+                return count($other) === 2 && $other[1] === $last && strlen($other[0]) - strlen($first) >= 3;
+            });
+
+        return $ids->count() === 1 ? (int) $ids->first()->id : null;
     }
 
     /** Nová neoverená osoba. */

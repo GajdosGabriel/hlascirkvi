@@ -236,6 +236,35 @@ class PersonDetectorTest extends TestCase
         $this->assertSame(1, Person::count());
     }
 
+    public function test_sklonovane_meno_s_vypadnutou_samohlaskou(): void
+    {
+        $rusnak = $this->person('Peter Rusnák');
+        $hudak = $this->person('Pavol Hudák');
+
+        $detector = app(PersonDetector::class);
+        $this->assertSame([$rusnak->id], $detector->match('Mladí sa stretli s vladykom Petrom Rusnákom'));
+        $this->assertSame([$hudak->id], $detector->match('Rozhovor Pavla Hudáka'));
+        $this->assertSame([], $detector->match('Svedectvo: Petra Rusnáková'));
+    }
+
+    public function test_ai_skratene_meno_nezalozi_duplicitu_a_papeza_vynecha(): void
+    {
+        config(['openai.api_key' => 'test-key']);
+        Setting::set(PersonDetector::SETTING_ENABLED, 1);
+        Setting::set(PostSummarizer::SETTING_LIMIT, 0);
+        $canal = Canal::factory()->create();
+        $benjamin = $this->person('Benjamin Kroeske');
+        $benjamin->posts()->attach(Post::factory()->create(['canal_id' => $canal->id])->id, ['source' => 'title', 'confidence' => 90]);
+        OpenAI::fake([CreateResponse::fake([
+            'choices' => [['message' => ['content' => '{"speakers": ["Ben Kroeske", "Lev XIV"]}']]],
+        ])]);
+
+        $post = Post::factory()->create(['canal_id' => $canal->id, 'title' => 'Večer s hosťom', 'body' => '<p>Príďte.</p>']);
+
+        $this->assertSame([$benjamin->id => 'ai'], $this->detect($post));
+        $this->assertSame(1, Person::count());
+    }
+
     public function test_recnik_z_casovej_znacky_sa_zalozi_aj_pri_znamej_osobe(): void
     {
         DB::table('first_names')->insert([
