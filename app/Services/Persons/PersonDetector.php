@@ -58,6 +58,15 @@ class PersonDetector
     /** Riadok popisu s autorom piesne alebo členom štábu („Pieseň: …"). */
     protected const CREDIT_LINE = '~^\W*(?:pieseň|píseň|skladba|hudba|aranžmán\w*|kamera|strih|střih|zvuk|réžia|režie|grafika|foto|technická (?:podpora|spolupráca))\b[^:]{0,30}:~iu';
 
+    /**
+     * Riadok popisu, ktorý menuje rečníka tohto videa („Káže: …", „rečník: …").
+     * Platí, aj keď sa opakuje pod ďalšími videami — kazateľ slúži často.
+     * Dlhší riadok je skôr pätička s medailónom, preto má strop.
+     */
+    protected const SPEAKER_LINE = '~^\W*(?:káže|kázal[a]?|kázeň|kázání|kazateľ|kazatel|rečník|řečník|hosť|host|hostia|hosté|slúži|slouží)\s*:~iu';
+
+    protected const SPEAKER_LINE_MAX = 120;
+
     /** Slovo, ktorým časová značka označuje vystúpenie rečníka. */
     protected const SPEECH = '(?:svedectvo|svědectví|kázanie|kázání)';
 
@@ -141,6 +150,31 @@ class PersonDetector
         $this->store($post, array_fill_keys($new, 'description'));
 
         return $new;
+    }
+
+    /**
+     * Doplní známe osoby z riadkov „Káže: …" aj príspevku, ktorý už bol
+     * skontrolovaný. Neznáme meno sa nezakladá. Vráti ID nových väzieb.
+     *
+     * @return array<int, int>
+     */
+    public function addLabeledSpeakers(Post $post): array
+    {
+        $lines = array_filter(explode("\n", $this->description($post)), fn ($line) => $this->isSpeakerLine($line));
+        if ($lines === []) {
+            return [];
+        }
+
+        $linked = DB::table('person_post')->where('post_id', $post->id)->pluck('person_id')->all();
+        $new = array_values(array_diff($this->match(implode("\n", $lines)), $linked));
+        $this->store($post, array_fill_keys($new, 'description'));
+
+        return $new;
+    }
+
+    protected function isSpeakerLine(string $line): bool
+    {
+        return mb_strlen($line) <= self::SPEAKER_LINE_MAX && preg_match(self::SPEAKER_LINE, $line) === 1;
     }
 
     /**
@@ -406,7 +440,7 @@ class PersonDetector
         // Popis, ktorý je celý len menom osoby, hovorí o tomto videu, aj keď
         // sa opakuje — ten istý kazateľ tam slúžil viackrát.
         if (count($lines) !== 1 || ! $this->isPersonName(reset($lines))) {
-            $lines = array_filter($lines, fn ($line) => ($repeated[$line] ?? 0) < 2);
+            $lines = array_filter($lines, fn ($line) => ($repeated[$line] ?? 0) < 2 || $this->isSpeakerLine($line));
         }
         // Autori piesne a technický štáb vo videu nevystupujú.
         $lines = array_filter($lines, fn ($line) => ! preg_match(self::CREDIT_LINE, $line));
@@ -569,8 +603,14 @@ class PersonDetector
             if (preg_match('~\s[IVXL]{2,}\.?$~', $name)) {
                 continue;
             }
+            // „Michal Steinerovci" sú manželia či rodina, nie meno osoby:
+            // priradí sa známy Michal Steiner, nová osoba sa nezakladá.
+            $family = preg_match('~ovci$~u', $name) === 1;
+            if ($family) {
+                $name = mb_substr($name, 0, -4);
+            }
             $id = $this->find($name) ?? $this->findShortened($name, $post->canal_id);
-            if ($id === null && $this->resembles($name, $found)) {
+            if ($id === null && ($family || $this->resembles($name, $found))) {
                 continue;
             }
             $ids[] = $id ?? $this->create($name);

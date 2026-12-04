@@ -347,6 +347,32 @@ class PersonDetectorTest extends TestCase
         $this->assertDatabaseMissing('person_post', ['post_id' => $post->id, 'person_id' => $buc->id]);
     }
 
+    public function test_riadok_s_recnikom_plati_aj_ked_sa_opakuje(): void
+    {
+        $preacher = $this->person('Alois Boháček');
+        $footer = $this->person('Peter Pastier');
+        $canal = Canal::factory()->create();
+        $body = '<p>Káže: Alois Boháček</p><p>Správcom zboru je Peter Pastier.</p>';
+        $old = Post::factory()->create(['canal_id' => $canal->id, 'title' => 'Bohoslužba', 'body' => $body]);
+        $post = Post::factory()->create(['canal_id' => $canal->id, 'title' => 'Biblická hodina', 'body' => $body]);
+        Post::factory()->create(['canal_id' => $canal->id, 'title' => 'Modlitby', 'body' => $body]);
+
+        $this->assertSame([$preacher->id => 'description'], $this->detect($post, false));
+        $this->assertSame([$preacher->id], app(PersonDetector::class)->addLabeledSpeakers($old));
+        $this->assertDatabaseMissing('person_post', ['person_id' => $footer->id]);
+    }
+
+    public function test_ai_rodinu_priradi_znamej_osobe_a_nezalozi_novu(): void
+    {
+        $michal = $this->person('Michal Steiner');
+        Setting::set(PersonDetector::SETTING_ENABLED, true);
+        config(['openai.api_key' => 'test']);
+        OpenAI::fake([CreateResponse::fake(['choices' => [['message' => ['content' => '{"speakers": ["Michal Steinerovci", "Ján Neznámovci"]}']]]])]);
+
+        $this->assertSame([$michal->id => 'ai'], $this->detect(Post::factory()->create(['title' => 'Rozhovor o manželstve'])));
+        $this->assertSame(1, Person::count());
+    }
+
     public function test_ai_je_predvolene_vypnuta(): void
     {
         config(['openai.api_key' => 'test-key']);
