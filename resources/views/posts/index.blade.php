@@ -287,6 +287,64 @@
                 .catch(function () { window.location.href = link.href; });
         });
 
+        // Krátke video sa prehrá v okne nad stránkou; šípky a klávesy prepínajú
+        // medzi videami pásu. Bez JS (alebo s Ctrl/Cmd+klik) ostáva obyčajný odkaz.
+        (function () {
+            var box, frame, link, items = [], index = 0;
+
+            function build() {
+                box = document.createElement('dialog');
+                box.className = 'ar-shortbox';
+                box.setAttribute('aria-label', 'Krátke video');
+                box.innerHTML =
+                    '<button type="button" class="ar-shortbox__close" aria-label="Zavrieť"><i class="ph ph-x"></i></button>' +
+                    '<button type="button" class="ar-shortbox__prev" aria-label="Predchádzajúce video"><i class="ph ph-caret-left"></i></button>' +
+                    '<button type="button" class="ar-shortbox__next" aria-label="Ďalšie video"><i class="ph ph-caret-right"></i></button>' +
+                    '<div class="ar-shortbox__video"></div>' +
+                    '<div class="ar-shortbox__bar"><span class="ar-clamp-2"></span><a rel="noopener">Otvoriť príspevok</a></div>';
+                frame = box.querySelector('.ar-shortbox__video');
+                link = box.querySelector('.ar-shortbox__bar a');
+                box.querySelector('.ar-shortbox__close').addEventListener('click', function () { box.close(); });
+                box.querySelector('.ar-shortbox__prev').addEventListener('click', function () { show(index - 1); });
+                box.querySelector('.ar-shortbox__next').addEventListener('click', function () { show(index + 1); });
+                box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
+                box.addEventListener('close', function () { frame.innerHTML = ''; });
+                box.addEventListener('keydown', function (e) {
+                    if (e.key === 'ArrowLeft') show(index - 1);
+                    if (e.key === 'ArrowRight') show(index + 1);
+                });
+                document.body.appendChild(box);
+            }
+
+            function show(i) {
+                if (i < 0 || i >= items.length) return;
+                index = i;
+                var a = items[i];
+                var iframe = document.createElement('iframe');
+                iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.shortVideo)
+                    + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3';
+                iframe.title = a.title;
+                iframe.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
+                iframe.allowFullscreen = true;
+                frame.replaceChildren(iframe);
+                link.href = a.href;
+                box.querySelector('.ar-shortbox__bar span').textContent = a.title;
+                box.querySelector('.ar-shortbox__prev').hidden = i === 0;
+                box.querySelector('.ar-shortbox__next').hidden = i === items.length - 1;
+            }
+
+            document.addEventListener('click', function (e) {
+                var a = e.target.closest('a[data-short-video]');
+                if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !window.HTMLDialogElement) return;
+
+                e.preventDefault();
+                items = Array.prototype.slice.call(a.closest('[data-shorts-track]').querySelectorAll('a[data-short-video]'));
+                if (!box) build();
+                show(items.indexOf(a));
+                box.showModal();
+            });
+        })();
+
         // Šípky pásu krátkych videí posunú riadok takmer o jeho šírku.
         document.addEventListener('click', function (e) {
             var button = e.target.closest('[data-shorts-scroll]');

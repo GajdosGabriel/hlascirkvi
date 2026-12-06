@@ -31,7 +31,8 @@
             @endphp
 
             <li class="ar-short">
-                <a href="{{ route('post.show', [$short->id, $short->slug]) }}" class="group block" title="{{ $shortTitle }}">
+                <a href="{{ route('post.show', [$short->id, $short->slug]) }}" class="group block" title="{{ $shortTitle }}"
+                   @if ($short->video_id && $short->video_available !== false) data-short-video="{{ $short->video_id }}" @endif>
                     <span class="ar-short__frame">
                         {{-- Náhľad je 16:9 s videom na výšku uprostred, preto sa orezáva
                              na stred a sizes pýta oveľa širší obrázok, než je karta. --}}

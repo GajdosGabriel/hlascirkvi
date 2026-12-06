@@ -104,6 +104,39 @@
     }
     .ar-short a:hover img { transform: scale(1.04); }
 
+    /* Prehrávač krátkych videí v okne nad titulkou. */
+    .ar-shortbox {
+        width: min(92vw, calc((100dvh - 8rem) * 9 / 16));
+        max-height: 100dvh;
+        margin: auto;
+        padding: 0;
+        border: 0;
+        border-radius: .75rem;
+        background: #000;
+        color: #fff;
+        overflow: visible;
+    }
+    .ar-shortbox::backdrop { background: rgba(0, 0, 0, .8); }
+    .ar-shortbox__video { aspect-ratio: 9 / 16; border-radius: .75rem .75rem 0 0; overflow: hidden; }
+    .ar-shortbox__video iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .ar-shortbox__bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .75rem; font-size: .8rem; }
+    .ar-shortbox__bar a { text-decoration: underline; white-space: nowrap; }
+    .ar-shortbox button {
+        width: 2.5rem; height: 2.5rem; border-radius: 9999px; border: 0;
+        background: rgba(255, 255, 255, .15); color: #fff; cursor: pointer; font-size: 1.25rem;
+    }
+    .ar-shortbox button:hover { background: rgba(255, 255, 255, .3); }
+    .ar-shortbox button[hidden] { display: none; }
+    .ar-shortbox__close { position: absolute; top: .5rem; right: .5rem; z-index: 1; background: rgba(0, 0, 0, .6) !important; }
+    .ar-shortbox__prev, .ar-shortbox__next { position: absolute; top: 50%; transform: translateY(-50%); }
+    .ar-shortbox__prev { left: -3.25rem; }
+    .ar-shortbox__next { right: -3.25rem; }
+    @media (max-width: 640px) {
+        .ar-shortbox__prev, .ar-shortbox__next { top: auto; bottom: 3.6rem; background: rgba(0, 0, 0, .6) !important; transform: none; }
+        .ar-shortbox__prev { left: .5rem; }
+        .ar-shortbox__next { right: .5rem; }
+    }
+
     /* Titulky v kartách musia končiť na pevnom počte riadkov, inak dlhý
        názov roztiahne jednu bunku mriežky nad ostatné. */
     .ar-clamp-2,
