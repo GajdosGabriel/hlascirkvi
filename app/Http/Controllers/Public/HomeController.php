@@ -8,6 +8,7 @@ use \Alaouy\Youtube;
 use App\Models\Seminar;
 use Illuminate\Http\Request;
 use App\Repositories\Eloquent\EloquentPostRepository;
+use App\Services\Youtube\LiveBroadcasts;
 use App\Http\Controllers\Controller;
 
 class HomeController extends Controller
@@ -18,13 +19,13 @@ class HomeController extends Controller
     }
 
 
-    public function zivePrenosy(EloquentPostRepository $posts)
+    public function zivePrenosy(EloquentPostRepository $posts, LiveBroadcasts $broadcasts)
     {
-        session()->forget('lastVisit');
-
-        session()->forget('countUnwatchedVideos');
-        $posts = $posts->groupedBySection(PostSection::Live);
-        return view('pages.online-prenosy', compact('posts'));
+        return view('pages.online-prenosy', [
+            'live' => $broadcasts->live(),
+            'upcoming' => $broadcasts->upcoming(),
+            'posts' => $posts->groupedBySection(PostSection::Live),
+        ]);
     }
 
     public function seminare(Request $request)

@@ -20,7 +20,7 @@ enum PostSection: string
     /** Úvodná stránka. Sem ide všetko, čo prejde bufferom. */
     case Front = 'front';
 
-    /** Nedeľné prenosy (/online-prenosy) — zverejňujú sa hneď pri importe. */
+    /** Prenosy bohoslužieb (/online-prenosy) — zverejňujú sa hneď pri importe. */
     case Live = 'live';
 
     /** Konferencie a púte (/konferencie-a-pute). */
@@ -30,7 +30,7 @@ enum PostSection: string
     {
         return match ($this) {
             self::Front   => 'Úvodná stránka',
-            self::Live    => 'Nedeľné prenosy',
+            self::Live    => 'Prenosy bohoslužieb',
             self::Seminar => 'Konferencie a púte',
         };
     }

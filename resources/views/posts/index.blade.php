@@ -76,12 +76,25 @@
     <header class="border-b border-(--ar-line) bg-white">
         <div class="mx-auto max-w-6xl px-4 py-7 md:py-10">
 
+            @php($liveCount = app(\App\Services\Youtube\LiveBroadcasts::class)->live()->count())
+
+            <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="max-w-2xl">
                 <h1 class="ar-display text-2xl font-extrabold leading-tight md:text-[2.1rem]">
                     {{ $heading }}
                 </h1>
 
                 <p class="mt-2 text-sm text-gray-500 md:text-base">{{ $perex }}</p>
+            </div>
+
+                <a href="{{ route('online-prenosy') }}"
+                   class="inline-flex items-center gap-2 rounded-full bg-red-700 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-800">
+                    <i class="ph ph-video-camera" aria-hidden="true"></i> Živé online prenosy
+                    @if ($liveCount > 0)
+                        <span class="rounded-full bg-white px-2 text-xs leading-5 text-red-700"
+                              aria-label="práve vysiela: {{ $liveCount }}">{{ $liveCount }}</span>
+                    @endif
+                </a>
             </div>
 
             {{-- Prepínač výpisu a hľadanie v jednom riadku. Na mobile sa

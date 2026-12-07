@@ -6,7 +6,7 @@ namespace App\Enums;
  * Kam smerujú nové videá kanála. Ukladá sa do `canals.post_section`.
  *
  * Nahrádza updatery typu `listOfOrganization`: „živé vysielanie" (1)
- * znamenalo, že sa videá zverejnia hneď pri importe do nedeľných prenosov,
+ * znamenalo, že sa videá zverejnia hneď pri importe do prenosov,
  * „default" (4) že pôjdu do buffera. Zvyšné zaradenie („vzdelávanie", 2)
  * neriadilo nič — bol to len štítok.
  */
@@ -20,7 +20,7 @@ enum CanalSection: string
 
     /**
      * Kanál s prenosmi bohoslužieb. Video sa zverejní hneď pri importe,
-     * v zozname nedeľných prenosov — čakať deň v bufferi na prenos, ktorý
+     * v zozname prenosov — čakať deň v bufferi na prenos, ktorý
      * práve beží, nemá zmysel.
      */
     case Live = 'live';
@@ -36,7 +36,7 @@ enum CanalSection: string
     {
         return match ($this) {
             self::Front  => 'Úvodná stránka (cez buffer)',
-            self::Live   => 'Nedeľné prenosy (hneď pri importe)',
+            self::Live   => 'Prenosy bohoslužieb (hneď pri importe)',
             self::Paused => 'Pozastavené (nesťahovať ani nezverejňovať)',
         };
     }

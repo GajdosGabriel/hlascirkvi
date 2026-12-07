@@ -15,7 +15,6 @@ interface PostRepository extends InterfaceRepository
 {
     public function postsInSection(PostSection $section);
     public function groupedBySection(PostSection $section, $perCanal = 5);
-    public function countUnwatchedSundayServicesVideos();
     public function findAndPublishPost($postId);
 
     // Buffer publisher (App\Services\Buffer)

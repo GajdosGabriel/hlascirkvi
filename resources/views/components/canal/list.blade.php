@@ -88,7 +88,7 @@
                             @if ($canal->post_section === \App\Enums\CanalSection::Live)
                                 <span class="ar-chip">
                                     <i class="ph ph-church" aria-hidden="true"></i>
-                                    Nedeľné prenosy
+                                    Prenosy bohoslužieb
                                 </span>
                             @elseif ($canal->post_section === \App\Enums\CanalSection::Paused)
                                 <span class="ar-chip ar-chip--muted">

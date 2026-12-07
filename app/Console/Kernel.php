@@ -51,6 +51,10 @@ class Kernel extends ConsoleKernel
             }
         }
 
+        // Živé a ohlásené prenosy (/online-prenosy). RSS nestojí kvótu,
+        // overenie stavu len pár jednotiek na beh.
+        $schedule->command('youtube:live')->everyTenMinutes()->withoutOverlapping(15);
+
         $schedule->command('youtube:comments')->hourlyAt(17)->withoutOverlapping(55);
 
         // Kto vo videu vystupuje: nové príspevky (pravidlá, AI len keď je

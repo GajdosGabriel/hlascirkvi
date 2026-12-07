@@ -2,18 +2,10 @@
 
 namespace App\Http\Middleware;
 
-use App\Repositories\Contracts\PostRepository;
-use Carbon\Carbon;
 use Closure;
 
 class SetCache
 {
-    protected PostRepository $repository;
-
-    public function __construct(PostRepository $repository)
-    {
-        $this->repository = $repository;
-    }
     /**
      * Handle an incoming request.
      *
@@ -23,14 +15,6 @@ class SetCache
      */
     public function handle($request, Closure $next)
     {
-        if( session()->has('lastVisit')) {
-            $this->repository->countUnwatchedSundayServicesVideos();
-        } else {
-          // Uložené ako reťazec, nie ako Carbon objekt - session sa serializuje
-          // do JSON a ten by objekt späť nezložil.
-          session()->put('lastVisit', Carbon::now()->toDateTimeString());
-        }
-
         if( isset(auth()->user()->set_denomination )) {
             session()->put('denomination', auth()->user()->set_denomination);
         }

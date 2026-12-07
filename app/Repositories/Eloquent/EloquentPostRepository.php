@@ -245,21 +245,6 @@ class EloquentPostRepository extends AbstractRepository implements PostRepositor
 
 
 
-    public function countUnwatchedSundayServicesVideos()
-    {
-        // Beží v SetCache, čiže na každej požiadavke. Cez model sa na dopyt
-        // dostane globálny scope, soft delete aj video_available — a tým aj
-        // index posts_feed_created_index, ktorý rozsah created_at prejde bez
-        // toho, aby sa dotýkal celej spojovacej tabuľky.
-        $unwatchedVideos = $this->postsInSection(PostSection::Live)
-            ->where('created_at', '>', session()->get('lastVisit'))
-            ->count();
-
-        if ($unwatchedVideos > 0) {
-            session()->put('countUnwatchedVideos', $unwatchedVideos);
-        }
-    }
-
     /**
      * Archív kanála pre vodorovný pás na detaile príspevku. Keysetové
      * stránkovanie drží dopyt na indexe posts_canal_created_index aj

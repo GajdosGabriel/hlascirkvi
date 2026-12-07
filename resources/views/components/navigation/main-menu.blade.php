@@ -1,12 +1,6 @@
 @php
     $navLinks = [
         [
-            'route' => route('online-prenosy'),
-            'label' => 'Nedeľné prenosy',
-            'icon' => 'video',
-            'badge' => session()->get('countUnwatchedVideos'),
-        ],
-        [
             'route' => route('konferencie.pute'),
             'label' => 'Vzdelávanie',
             'icon' => 'book',
@@ -41,7 +35,7 @@
                 </x-navigation.main-menu-item>
 
                 {{-- Rádiá si držia pôvodné miesto v poradí --}}
-                @if ($loop->index === 1)
+                @if ($loop->first)
                     <radio-button></radio-button>
                 @endif
             @endforeach
@@ -67,7 +61,7 @@
                         {{ $link['label'] }}
                     </x-navigation.main-menu-item>
 
-                    @if ($loop->index === 1)
+                    @if ($loop->first)
                         <radio-button variant="mobile"></radio-button>
                     @endif
                 @endforeach

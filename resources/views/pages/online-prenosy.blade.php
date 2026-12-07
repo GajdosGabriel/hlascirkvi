@@ -3,8 +3,8 @@
 @php
     /* Značky pre vyhľadávače a náhľady odkazov skladá partials/meta. */
     $seo = [
-        'title' => 'Priame prenosy nedeľných bohoslužieb a svätých omší',
-        'description' => 'Živé prenosy nedeľných bohoslužieb a svätých omší z kostolov a zborov '
+        'title' => 'Živé online prenosy bohoslužieb a svätých omší',
+        'description' => 'Živé online prenosy bohoslužieb, svätých omší a podujatí z kostolov a zborov '
             . 'na Slovensku. Sledujte online, keď sa nemôžete zúčastniť osobne.',
         'jsonld' => [
             \App\Support\Seo::breadcrumbs([
@@ -224,6 +224,40 @@
         line-height:1.7
     }
 
+.live-section {
+        margin-bottom:44px
+    }
+    .live-section>h2 {
+        font-size:1.375rem;
+        font-weight:800;
+        margin-bottom:18px
+    }
+    .live-grid {
+        display:grid;
+        grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));
+        gap:20px
+    }
+    .live-card {
+        min-width:0;
+        background:#fff;
+        border:1px solid var(--ar-line);
+        border-radius:16px;
+        padding:14px
+    }
+    .live-badge {
+        color:#fff;
+        font-weight:700;
+        background:#c50000;
+        border-radius:4px;
+        padding:4px 8px
+    }
+    .live-card .stream-meta {
+        margin:14px 0 8px
+    }
+    .live-card .stream-title {
+        font-size:1rem
+    }
+
 @media(max-width:767px) {
         .streams {
         padding:28px 16px 48px
@@ -244,21 +278,68 @@
 </style>
 @endsection
 
+@section('script')
+    <script nonce="{{ csp_nonce() }}">
+        // Prehrávač sa načíta až po kliknutí. Vue pri štarte prekreslí #app,
+        // preto delegovaná udalosť.
+        document.addEventListener('click', function (e) {
+            var a = e.target.closest('a[data-live-video]');
+            if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+
+            e.preventDefault();
+            var iframe = document.createElement('iframe');
+            iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.liveVideo) + '?autoplay=1&rel=0';
+            iframe.title = a.title;
+            iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+            iframe.allowFullscreen = true;
+            a.replaceWith(iframe);
+        });
+    </script>
+@endsection
+
 @section('content')
 <div class="streams">
     <header class="streams-hero">
         <p class="ar-kicker">Viera nás spája</p>
-        <h1 class="ar-display">Nedeľné bohoslužby</h1>
-        <p class="streams-intro">Priame prenosy a záznamy bohoslužieb a svätých omší z kostolov a zborov na Slovensku. Buďte súčasťou spoločenstva aj vtedy, keď sa nemôžete zúčastniť osobne.</p>
-        @if ($posts->count() > 1)
+        <h1 class="ar-display">Živé online prenosy</h1>
+        <p class="streams-intro">Čo práve vysielajú kostoly, zbory a spoločenstvá, ktoré sledujeme. Buďte súčasťou spoločenstva aj vtedy, keď sa nemôžete zúčastniť osobne.</p>
+    </header>
+
+    <section class="live-section" aria-labelledby="prave-vysielaju">
+        <h2 id="prave-vysielaju" class="ar-display">Práve vysielajú</h2>
+        @if ($live->isNotEmpty())
+            <div class="live-grid">
+                @foreach ($live as $video)
+                    @include('pages._live-card', ['isLive' => true])
+                @endforeach
+            </div>
+        @else
+            <div class="streams-empty">Momentálne nikto nevysiela. Zoznam obnovujeme každých 10 minút.</div>
+        @endif
+    </section>
+
+    @if ($upcoming->isNotEmpty())
+        <section class="live-section" aria-labelledby="najblizsie">
+            <h2 id="najblizsie" class="ar-display">Najbližšie ohlásené</h2>
+            <div class="live-grid">
+                @foreach ($upcoming as $video)
+                    @include('pages._live-card', ['isLive' => false])
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($posts->isNotEmpty())
+        <section class="live-section" aria-labelledby="zaznamy">
+            <h2 id="zaznamy" class="ar-display">Nedávne záznamy</h2>
             <nav class="streams-nav" aria-label="Vybrať spoločenstvo">
                 @foreach ($posts as $canalId => $broadcasts)
                     <a class="ar-tab" href="#spolocenstvo-{{ $canalId }}">{{ $broadcasts->first()->canal->title }}</a>
                 @endforeach
             </nav>
-        @endif
-    </header>
-    @forelse ($posts as $canalId => $broadcasts)
+        </section>
+    @endif
+    @foreach ($posts as $canalId => $broadcasts)
         @php($post = $broadcasts->first())
         <section class="stream" id="spolocenstvo-{{ $canalId }}" aria-labelledby="kanal-{{ $canalId }}">
             <header class="stream-heading">
@@ -280,7 +361,7 @@
                         @endif
                     </div>
                     <div class="stream-meta">
-                        <span class="stream-label">Najnovší prenos</span>
+                        <span class="stream-label">Najnovší záznam</span>
                         <time datetime="{{ $post->created_at->format('Y-m-d') }}">{{ $post->created_at->format('d. m. Y') }}</time>
                     </div>
                     <h3 class="stream-title ar-display"><a href="{{ $post->routeShow() }}">{{ $post->title }}</a></h3>
@@ -306,8 +387,6 @@
                 </aside>
             </div>
         </section>
-    @empty
-        <div class="streams-empty">Momentálne tu nie sú žiadne prenosy. Pozrite sa sem opäť neskôr.</div>
-    @endforelse
+    @endforeach
 </div>
 @endsection
