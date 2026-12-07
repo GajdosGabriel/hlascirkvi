@@ -17,6 +17,14 @@ class CanalController extends Controller
         $canals = mb_strlen($search) < 2 ? collect() : Canal::query()
             ->without('favorites')
             ->whereNotNull('published')
+            // Prázdne osobné kanály (dostane ich každý účet) nemajú čo ponúknuť.
+            // Stránka osoby ukazuje aj videá z cudzích kanálov, preto druhá vetva.
+            ->where(fn ($query) => $query
+                ->whereHas('posts', fn ($posts) => $posts->published()->available())
+                ->orWhereIn('id', \App\Models\Person::query()
+                    ->whereNotNull('canal_id')
+                    ->whereIn('id', fn ($ids) => $ids->select('person_id')->from('person_post'))
+                    ->select('canal_id')))
             ->where('title', 'like', '%' . addcslashes($search, '%_\\') . '%')
             // Názvy začínajúce hľadaným idú prvé: pri „tv“ nesmie „TV LUX“
             // vypadnúť za spoločenstvami, ktoré tie písmená majú uprostred.

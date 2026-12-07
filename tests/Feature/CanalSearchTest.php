@@ -13,8 +13,13 @@ class CanalSearchTest extends TestCase
     public function test_search_returns_only_published_canals_matching_title()
     {
         $visible = Canal::factory()->create(['title' => 'Farnosť Skúšobná']);
-        Canal::factory()->create(['title' => 'Farnosť Skrytá', 'published' => null]);
-        Canal::factory()->create(['title' => 'Zbor Iný']);
+        $hidden = Canal::factory()->create(['title' => 'Farnosť Skrytá', 'published' => null]);
+        $other = Canal::factory()->create(['title' => 'Zbor Iný']);
+        Canal::factory()->create(['title' => 'Farnosť Prázdna']);
+
+        foreach ([$visible, $hidden, $other] as $canal) {
+            \App\Models\Post::factory()->create(['canal_id' => $canal->id]);
+        }
 
         $this->getJson('/api/organization?search=Farnos')
             ->assertOk()
