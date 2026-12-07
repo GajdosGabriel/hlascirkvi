@@ -9,6 +9,11 @@
             . 'nájdete na Hlase cirkvi. Pri každom je počet zverejnených príspevkov.',
         'canonical' => route('frontlist.index'),
     ];
+
+    // Výsledky hľadania do vyhľadávačov nepatria.
+    if ($search !== '') {
+        $seo['robots'] = 'noindex, follow';
+    }
 @endphp
 
 @section('content')
@@ -20,6 +25,26 @@
                 hovorí, koľko ich na webe už je.
             </p>
         </header>
+
+        {{-- Rovnaké pole ako na titulke; filtruje už počas písania (skript dole).
+             Bez JavaScriptu sa odošle ako obyčajný formulár. --}}
+        <div class="mb-6 flex">
+            <form action="{{ route('frontlist.index') }}" method="GET" role="search" data-canal-search
+                  class="ar-search {{ $search !== '' ? 'ar-search--open' : '' }} ml-auto">
+                <label for="canal-search" class="sr-only">Hľadať kanál</label>
+                <input id="canal-search" type="search" name="search" value="{{ $search }}" maxlength="100"
+                       placeholder="Hľadať…" autocomplete="off">
+                <button type="submit" title="Hľadať" aria-label="Hľadať kanál"><i class="ph ph-magnifying-glass" aria-hidden="true"></i></button>
+            </form>
+        </div>
+
+        <div data-canal-results aria-live="polite">
+        @if ($search !== '')
+            <p class="mb-6 text-sm text-gray-500">
+                Výsledky pre „{{ $search }}“.
+                <a href="{{ route('frontlist.index') }}" class="underline">Zobraziť celý zoznam</a>
+            </p>
+        @endif
 
         @forelse ($groups as $group)
             <section id="{{ $group['type']->anchor() }}" class="mb-10 scroll-mt-24">
@@ -55,7 +80,52 @@
                 </ul>
             </section>
         @empty
-            <p class="text-gray-500">Zoznam je zatiaľ prázdny.</p>
+            <p class="text-gray-500">{{ $search !== '' ? 'Žiadny kanál s takým názvom sme nenašli.' : 'Zoznam je zatiaľ prázdny.' }}</p>
         @endforelse
+        </div>
     </div>
+@endsection
+
+@section('script')
+    <script nonce="{{ csp_nonce() }}">
+        // Hľadanie počas písania: stiahne tú istú stránku s ?search= a vymení
+        // len výsledky, takže pole nestratí fokus. Hľadá server, lebo siaha aj
+        // na kanály, ktoré v zozname na stránke nie sú. Vue pri štarte prekreslí
+        // #app, preto delegované udalosti.
+        (function () {
+            var timer, request;
+
+            document.addEventListener('input', function (e) {
+                var form = e.target.closest('[data-canal-search]');
+                if (!form) return;
+
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    var url = new URL(form.action);
+                    var term = e.target.value.trim();
+                    if (term) url.searchParams.set('search', term);
+
+                    // Staršia odpoveď nesmie prepísať novšiu.
+                    if (request) request.abort();
+                    request = new AbortController();
+
+                    fetch(url, { signal: request.signal })
+                        .then(function (response) {
+                            if (!response.ok) throw new Error(response.status);
+                            return response.text();
+                        })
+                        .then(function (html) {
+                            var page = new DOMParser().parseFromString(html, 'text/html');
+                            document.querySelector('[data-canal-results]')
+                                .replaceWith(page.querySelector('[data-canal-results]'));
+                            history.replaceState(history.state, '', url);
+                        })
+                        .catch(function () {
+                            // Prerušená alebo zlyhaná požiadavka: ostane posledný
+                            // výpis, Enter formulár odošle normálne.
+                        });
+                }, 250);
+            });
+        })();
+    </script>
 @endsection

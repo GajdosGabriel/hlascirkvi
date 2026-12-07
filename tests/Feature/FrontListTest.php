@@ -279,6 +279,33 @@ class FrontListTest extends TestCase
             ->assertSee('Spolocenstvo X');
     }
 
+    public function test_hladanie_najde_aj_kanal_mimo_zoznamu(): void
+    {
+        $this->listed(['title' => 'Spolocenstvo Ladislava', 'identity_mode' => CanalIdentityMode::Organization]);
+        $this->listed(['title' => 'Kuffa Marian']);
+        $this->publishPosts(Canal::factory()->create(['title' => 'Spolocenstvo mimo']), 1);
+        Canal::factory()->create(['title' => 'Spolocenstvo prazdne']);
+        $this->publishPosts(Canal::factory()->create(['title' => 'Spolocenstvo skryte', 'published' => null]), 1);
+
+        $this->get(route('frontlist.index', ['search' => 'spolocenstvo']))
+            ->assertOk()
+            ->assertSee('Spolocenstvo Ladislava')
+            ->assertSee('Spolocenstvo mimo')
+            ->assertDontSee('Kuffa Marian')
+            ->assertDontSee('Spolocenstvo prazdne')
+            ->assertDontSee('Spolocenstvo skryte');
+    }
+
+    public function test_hladanie_bez_vysledku(): void
+    {
+        $this->listed(['title' => 'Kuffa Marian']);
+
+        $this->get(route('frontlist.index', ['search' => '%']))
+            ->assertOk()
+            ->assertSee('Žiadny kanál s takým názvom sme nenašli.')
+            ->assertDontSee('Kuffa Marian');
+    }
+
     // ----------------------------------------------------------------- správa
 
     public function test_bezny_uzivatel_sa_k_sprave_zoznamu_nedostane(): void

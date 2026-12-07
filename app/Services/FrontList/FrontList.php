@@ -51,6 +51,26 @@ class FrontList
         return $this->cached()->filter(fn (FrontListItem $item) => $item->identity_mode === $type)->values();
     }
 
+    /**
+     * Hľadanie na /osobnosti podľa názvu. Siaha aj mimo predného zoznamu — kto
+     * hľadá konkrétne spoločenstvo, nemusí vedieť, koho správca zaradil. Mimo
+     * zoznamu sa však ukáže len zverejnený kanál, z ktorého už niečo vyšlo.
+     *
+     * @return Collection<int, FrontListItem>
+     */
+    public function search(string $term): Collection
+    {
+        return $this->fresh(
+            Canal::query()
+                ->whereNotNull('published')
+                ->where('title', 'like', '%' . addcslashes($term, '%_\\') . '%')
+                ->where(fn ($query) => $query
+                    ->whereNotNull('front_listed_at')
+                    ->orWhereHas('posts', fn ($posts) => $posts->published()))
+                ->orderBy('title')
+        );
+    }
+
     public function total(CanalIdentityMode $type): int
     {
         return $this->all($type)->count();
@@ -176,11 +196,12 @@ class FrontList
     }
 
     /**
+     * @param  \Illuminate\Database\Eloquent\Builder<Canal>|null  $query  bez neho predný zoznam
      * @return Collection<int, FrontListItem>
      */
-    protected function fresh(): Collection
+    protected function fresh($query = null): Collection
     {
-        $canals = Canal::onFrontList()
+        $canals = ($query ?? Canal::onFrontList())
             // Kanál si inak ku každému riadku dotiahne obľúbené, hoci zoznam
             // z neho potrebuje meno, obrázok a dve čísla.
             ->without('favorites')
