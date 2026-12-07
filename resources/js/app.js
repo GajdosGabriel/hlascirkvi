@@ -9,6 +9,8 @@ import './bootstrap';
 import { initCopyLink } from './copyLink';
 import { initNativeShare } from './nativeShare';
 import { initArticle } from './article';
+import { initRecentCanal } from './canals/recentCanals';
+import RecentCanals from './canals/Recent-canals.vue';
 
 // Prehliadač obrázkov na čiernej ploche; visí na `document`, žiadne volanie netreba.
 import './lightbox';
@@ -62,6 +64,7 @@ const components = {
     'radio-button': RadioButton,
     'video-item': VideoItem,
     'canal-page-header': CanalPageHeader,
+    'recent-canals': RecentCanals,
     'youtube-dash': YoutubeDash,
     'comments-post': Comments,
     'comment-item': CommentItem,
@@ -98,5 +101,6 @@ initNativeShare();
 
 // Obe časti sa samy ukončia, keď ich uzly na stránke nie sú.
 initArticle();
+initRecentCanal();
 
 initInlineBehaviors();

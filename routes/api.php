@@ -35,8 +35,9 @@ Route::apiResource('posts.comments', Api\PostCommentController::class)->only(['i
 // Adresa /api/organization/{id} ostáva — volá ju Vue na verejnej stránke
 // kanála. Parameter je {canal} kvôli implicitnej väzbe na Canal $canal.
 Route::apiResource('organization', Api\CanalController::class)
-    ->only(['show'])
-    ->parameters(['organization' => 'canal']);
+    ->only(['index', 'show'])
+    ->parameters(['organization' => 'canal'])
+    ->names(['index' => 'api.organization.index']);
 
 Route::get('rss-reader-canal/{canal}', 'Api\RssController@getRssCanal')
     ->whereIn('canal', ['domov', 'zahranicie', 'press'])

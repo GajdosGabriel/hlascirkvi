@@ -136,6 +136,9 @@
 
 @section('content')
 
+    {{-- Kanál sa zapíše do modulu „Koho hľadáte“ na titulke. --}}
+    <span hidden data-recent-canal="{{ $canal->id }}" data-recent-title="{{ $canal->title }}"></span>
+
     {{-- Hlavička kanála --}}
     <header class="border-b border-(--ar-line) bg-white">
         <div class="mx-auto max-w-6xl px-4">

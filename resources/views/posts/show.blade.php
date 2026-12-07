@@ -149,6 +149,9 @@
         </div>
     </div>
 
+    {{-- Kanál sa zapíše do modulu „Koho hľadáte“ na titulke. --}}
+    <span hidden data-recent-canal="{{ $post->canal_id }}" data-recent-title="{{ $post->canal->title }}"></span>
+
     {{-- Hlavička článku --}}
     <header class="border-b border-(--ar-line) bg-white">
         <div class="mx-auto max-w-6xl px-4 py-8 md:py-12">

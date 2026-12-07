@@ -155,7 +155,10 @@
              liturgiou a panelom nevznikne medzera. --}}
         <div class="grid gap-y-8 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
 
-            <aside class="ar-aside min-w-0 lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:mb-4" aria-label="Liturgia dňa">
+            <aside class="ar-aside min-w-0 lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:mb-4" aria-label="Koho hľadáte a liturgia dňa">
+                {{-- Naposledy pozreté kanály z tohto prehliadača a hľadanie kanála. --}}
+                <recent-canals class="mb-4"></recent-canals>
+
                 <x-liturgical-readings />
             </aside>
 
