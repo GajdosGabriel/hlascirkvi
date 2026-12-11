@@ -4,7 +4,7 @@
     /* Značky pre vyhľadávače a náhľady odkazov skladá partials/meta. */
     $seo = [
         'title' => 'Živé online prenosy bohoslužieb a svätých omší',
-        'description' => 'Živé online prenosy bohoslužieb, svätých omší a podujatí z kostolov a zborov '
+        'description' => 'Aktuálne, plánované a posledné živé online prenosy bohoslužieb, svätých omší a podujatí z kostolov a zborov '
             . 'na Slovensku. Sledujte online, keď sa nemôžete zúčastniť osobne.',
         'jsonld' => [
             \App\Support\Seo::breadcrumbs([
@@ -18,7 +18,7 @@
 @section('body-class', 'ar-body')
 @section('headerCSS')
 <style nonce="{{ csp_nonce() }}">
-.streams {
+    .streams {
         max-width:1152px;
         margin:auto;
         padding:44px 24px 72px
@@ -29,14 +29,14 @@
     }
     .streams-hero {
         border-bottom:1px solid var(--ar-line);
-        padding-bottom:32px;
+        padding-bottom:28px;
         margin-bottom:32px
     }
     .streams-hero h1 {
         font-size:clamp(2rem,5vw,3.25rem);
         font-weight:800;
         line-height:1.12;
-        margin:12px 0 16px
+        margin:12px 0 14px
     }
     .streams-intro {
         max-width:640px;
@@ -47,11 +47,13 @@
         display:flex;
         flex-wrap:wrap;
         gap:8px;
-        margin-top:24px
+        margin:0 0 24px
     }
-    /* Na mobile by zalomené čipy všetkých spoločenstiev zabrali celú prvú
-       obrazovku — jeden riadok posúvaný do strany, blednúci okraj napovie,
-       že pokračuje (rovnako ako .ar-viewbar na úvodnej stránke). */
+    .streams-nav .ar-tab.is-active {
+        background:var(--ar-accent);
+        border-color:var(--ar-accent);
+        color:#fff
+    }
     @media (max-width:639px) {
         .streams-nav {
             flex-wrap:nowrap;
@@ -65,7 +67,101 @@
         .streams-nav::-webkit-scrollbar { display:none }
     }
 
-.stream {
+    .live-section {
+        margin-bottom:44px;
+        scroll-margin-top:96px
+    }
+    .live-section-head {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:16px;
+        margin-bottom:18px
+    }
+    .live-section-head h2 {
+        display:inline-flex;
+        align-items:center;
+        gap:10px;
+        font-size:1.375rem;
+        font-weight:800;
+        margin:0
+    }
+    .live-dot {
+        width:10px;
+        height:10px;
+        border-radius:50%;
+        background:#c50000;
+        box-shadow:0 0 0 4px rgba(197,0,0,.18);
+        flex-shrink:0
+    }
+    .live-count {
+        font-family:inherit;
+        font-size:.8125rem;
+        font-weight:700;
+        color:var(--ar-ink-soft);
+        background:var(--ar-paper-deep);
+        border-radius:999px;
+        padding:2px 9px
+    }
+    .streams-quiet {
+        display:inline-flex;
+        align-items:center;
+        gap:10px;
+        padding:12px 16px;
+        border:1px solid var(--ar-line);
+        border-radius:12px;
+        background:#fff;
+        color:var(--ar-ink-soft);
+        font-size:.875rem;
+        line-height:1.5
+    }
+    .streams-quiet-dot {
+        width:8px;
+        height:8px;
+        border-radius:50%;
+        background:var(--ar-ink-soft);
+        opacity:.45;
+        flex-shrink:0
+    }
+
+    .live-grid {
+        display:grid;
+        grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));
+        gap:20px
+    }
+    .live-card {
+        min-width:0;
+        background:#fff;
+        border:1px solid var(--ar-line);
+        border-radius:16px;
+        padding:14px;
+        transition:border-color .15s ease
+    }
+    .live-card:hover {
+        border-color:color-mix(in srgb,var(--ar-accent) 40%,var(--ar-line))
+    }
+    .live-badge {
+        color:#fff;
+        font-weight:700;
+        background:#c50000;
+        border-radius:4px;
+        padding:4px 8px
+    }
+    .live-card .stream-meta {
+        margin:14px 0 8px
+    }
+    .live-card .stream-title {
+        font-size:1rem
+    }
+    .live-card-canal {
+        color:var(--ar-ink-soft);
+        font-weight:600
+    }
+    .live-card-canal:hover {
+        color:var(--ar-accent)
+    }
+
+    .stream {
         background:#fff;
         border:1px solid var(--ar-line);
         border-radius:16px;
@@ -95,16 +191,16 @@
         background:var(--ar-accent-soft);
         color:var(--ar-accent)
     }
-    .stream-heading h2 {
+    .stream-heading h3 {
         font-size:1.125rem;
         font-weight:700;
+        margin:0;
         overflow-wrap:anywhere
     }
     .stream-channel a:hover,.stream-title a:hover {
         color:var(--ar-accent)
     }
-
-.stream-grid {
+    .stream-grid {
         display:grid;
         grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)
     }
@@ -113,12 +209,14 @@
         padding:24px
     }
     .stream-player {
+        position:relative;
         aspect-ratio:16/9;
         overflow:hidden;
         border-radius:10px;
         background:var(--ar-paper-deep)
     }
     .stream-player>a {
+        position:relative;
         display:block;
         height:100%
     }
@@ -129,11 +227,41 @@
         border:0;
         object-fit:cover
     }
+    .stream-play-overlay {
+        position:absolute;
+        inset:0;
+        margin:auto;
+        width:52px;
+        height:52px;
+        display:grid;
+        place-items:center;
+        border-radius:50%;
+        background:rgba(18,16,14,.72);
+        color:#fff;
+        font-size:1.15rem;
+        transition:transform .15s ease,background .15s ease
+    }
+    .stream-player>a:hover .stream-play-overlay {
+        transform:scale(1.07);
+        background:var(--ar-accent)
+    }
+    .stream-duration {
+        position:absolute;
+        right:8px;
+        bottom:8px;
+        padding:3px 7px;
+        border-radius:6px;
+        background:rgba(18,16,14,.82);
+        color:#fff;
+        font-size:.72rem;
+        font-weight:700;
+        letter-spacing:.01em
+    }
     .stream-meta {
         display:flex;
         flex-wrap:wrap;
         align-items:center;
-        gap:12px;
+        gap:10px;
         margin:20px 0 10px;
         font-size:.75rem;
         color:var(--ar-ink-soft)
@@ -152,18 +280,18 @@
         overflow-wrap:anywhere
     }
 
-.stream-archive {
+    .stream-archive {
         min-width:0;
         border-left:1px solid var(--ar-line);
         padding:26px 24px
     }
-    .stream-archive h3 {
+    .stream-archive h4 {
         font-size:.75rem;
         letter-spacing:.09em;
         text-transform:uppercase;
         font-weight:700;
         color:var(--ar-ink-soft);
-        margin-bottom:12px
+        margin:0 0 12px
     }
     .stream-archive li+li {
         border-top:1px solid var(--ar-line)
@@ -172,7 +300,7 @@
         display:flex;
         align-items:flex-start;
         gap:12px;
-        padding:17px 0
+        padding:15px 0
     }
     .stream-play {
         flex:0 0 30px;
@@ -202,7 +330,7 @@
         display:block;
         font-size:.75rem;
         color:var(--ar-ink-soft);
-        margin-top:6px
+        margin-top:5px
     }
     .stream-all {
         display:inline-flex;
@@ -217,63 +345,28 @@
         text-decoration:underline
     }
     .streams-empty {
-        padding:40px 24px;
+        padding:32px 24px;
         border:1px dashed var(--ar-line);
         border-radius:12px;
         color:var(--ar-ink-soft);
         line-height:1.7
     }
 
-.live-section {
-        margin-bottom:44px
-    }
-    .live-section>h2 {
-        font-size:1.375rem;
-        font-weight:800;
-        margin-bottom:18px
-    }
-    .live-grid {
-        display:grid;
-        grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));
-        gap:20px
-    }
-    .live-card {
-        min-width:0;
-        background:#fff;
-        border:1px solid var(--ar-line);
-        border-radius:16px;
-        padding:14px
-    }
-    .live-badge {
-        color:#fff;
-        font-weight:700;
-        background:#c50000;
-        border-radius:4px;
-        padding:4px 8px
-    }
-    .live-card .stream-meta {
-        margin:14px 0 8px
-    }
-    .live-card .stream-title {
-        font-size:1rem
-    }
-
-@media(max-width:767px) {
+    @media(max-width:767px) {
         .streams {
-        padding:28px 16px 48px
-    }
-    .stream-grid {
-        grid-template-columns:minmax(0,1fr)
-    }
-    .stream-heading,.stream-feature {
-        padding:18px
-    }
-    .stream-archive {
-        border-left:0;
-        border-top:1px solid var(--ar-line);
-        padding:22px 18px
-    }
-
+            padding:28px 16px 48px
+        }
+        .stream-grid {
+            grid-template-columns:minmax(0,1fr)
+        }
+        .stream-heading,.stream-feature {
+            padding:18px
+        }
+        .stream-archive {
+            border-left:0;
+            border-top:1px solid var(--ar-line);
+            padding:22px 18px
+        }
     }
 </style>
 @endsection
@@ -302,91 +395,144 @@
     <header class="streams-hero">
         <p class="ar-kicker">Viera nás spája</p>
         <h1 class="ar-display">Živé online prenosy</h1>
-        <p class="streams-intro">Čo práve vysielajú kostoly, zbory a spoločenstvá, ktoré sledujeme. Buďte súčasťou spoločenstva aj vtedy, keď sa nemôžete zúčastniť osobne.</p>
+        <p class="streams-intro">Aktuálne, plánované a posledné živé vysielania kostolov, zborov a spoločenstiev, ktoré sledujeme. Buďte súčasťou spoločenstva aj vtedy, keď sa nemôžete zúčastniť osobne.</p>
     </header>
 
     <section class="live-section" aria-labelledby="prave-vysielaju">
-        <h2 id="prave-vysielaju" class="ar-display">Práve vysielajú</h2>
+        <div class="live-section-head">
+            <h2 id="prave-vysielaju" class="ar-display">
+                @if ($live->isNotEmpty())
+                    <span class="live-dot" aria-hidden="true"></span>
+                @endif
+                Práve vysielajú
+                @if ($live->isNotEmpty())
+                    <span class="live-count">{{ $live->count() }}</span>
+                @endif
+            </h2>
+        </div>
         @if ($live->isNotEmpty())
             <div class="live-grid">
                 @foreach ($live as $video)
-                    @include('pages._live-card', ['isLive' => true])
+                    @include('pages._live-card', ['mode' => 'live'])
                 @endforeach
             </div>
         @else
-            <div class="streams-empty">Momentálne nikto nevysiela. Zoznam obnovujeme každých 10 minút.</div>
+            <div class="streams-quiet">
+                <span class="streams-quiet-dot" aria-hidden="true"></span>
+                <span>Momentálne nikto nevysiela — zoznam obnovujeme každých 10 minút.</span>
+            </div>
         @endif
     </section>
 
     @if ($upcoming->isNotEmpty())
-        <section class="live-section" aria-labelledby="najblizsie">
-            <h2 id="najblizsie" class="ar-display">Najbližšie ohlásené</h2>
+        <section class="live-section" aria-labelledby="planovane-zive">
+            <div class="live-section-head">
+                <h2 id="planovane-zive" class="ar-display">
+                    Plánované živé prenosy
+                    <span class="live-count">{{ $upcoming->count() }}</span>
+                </h2>
+            </div>
             <div class="live-grid">
                 @foreach ($upcoming as $video)
-                    @include('pages._live-card', ['isLive' => false])
+                    @include('pages._live-card', ['mode' => 'upcoming'])
                 @endforeach
             </div>
         </section>
     @endif
 
-    @if ($posts->isNotEmpty())
-        <section class="live-section" aria-labelledby="zaznamy">
-            <h2 id="zaznamy" class="ar-display">Nedávne záznamy</h2>
-            <nav class="streams-nav" aria-label="Vybrať spoločenstvo">
-                @foreach ($posts as $canalId => $broadcasts)
-                    <a class="ar-tab" href="#spolocenstvo-{{ $canalId }}">{{ $broadcasts->first()->canal->title }}</a>
+    <section class="live-section" id="posledne-zive" aria-labelledby="posledne-zive-nadpis">
+        <div class="live-section-head">
+            <h2 id="posledne-zive-nadpis" class="ar-display">Posledné živé prenosy</h2>
+        </div>
+
+        @if ($recentCanals->isNotEmpty())
+            <nav class="streams-nav" aria-label="Filtrovať podľa spoločenstva">
+                <a class="ar-tab {{ $selectedCanalId === null ? 'is-active' : '' }}" href="{{ route('online-prenosy') }}#posledne-zive">Všetky spoločenstvá</a>
+                @foreach ($recentCanals as $canal)
+                    <a class="ar-tab {{ $selectedCanalId === (int) $canal->id ? 'is-active' : '' }}" href="{{ route('online-prenosy', ['spolocenstvo' => $canal->id]) }}#posledne-zive">{{ $canal->title }}</a>
                 @endforeach
             </nav>
-        </section>
-    @endif
-    @foreach ($posts as $canalId => $broadcasts)
-        @php($post = $broadcasts->first())
-        <section class="stream" id="spolocenstvo-{{ $canalId }}" aria-labelledby="kanal-{{ $canalId }}">
-            <header class="stream-heading">
-                <div class="stream-channel">
-                    <span class="stream-icon" aria-hidden="true"><i class="ph ph-church"></i></span>
-                    <h2 id="kanal-{{ $canalId }}"><a href="{{ route('organizations.show', [$post->canal->id]) }}">{{ $post->canal->title }}</a></h2>
-                </div>
-                @can('update', $post)
-                    <article-dropdown :post="{{ $post }}"></article-dropdown>
-                @endcan
-            </header>
-            <div class="stream-grid">
-                <div class="stream-feature">
-                    <div class="stream-player">
-                        @if ($post->video_id)
-                            <iframe src="https://www.youtube.com/embed/{{ $post->video_id }}?rel=0" title="{{ $post->title }}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                        @else
-                            <a href="{{ $post->routeShow() }}"><img src="{{ url($post->thumb_image) }}" alt="{{ $post->title }}" loading="lazy"></a>
-                        @endif
+        @endif
+
+        @if ($recent->isEmpty())
+            <div class="streams-empty">Záznamy živých prenosov sa práve načítavajú.</div>
+        @elseif ($selectedCanalId !== null)
+            @php($latest = $recent->first())
+            @php($latestPost = $latest->relationLoaded('post') ? $latest->post : null)
+            @php($latestAt = $latest->startsAtLocal())
+            <section class="stream" aria-labelledby="kanal-{{ $latest->canal->id }}">
+                <header class="stream-heading">
+                    <div class="stream-channel">
+                        <span class="stream-icon" aria-hidden="true"><i class="ph ph-church"></i></span>
+                        <h3 id="kanal-{{ $latest->canal->id }}"><a href="{{ route('organizations.show', [$latest->canal->id]) }}">{{ $latest->canal->title }}</a></h3>
                     </div>
-                    <div class="stream-meta">
-                        <span class="stream-label">Najnovší záznam</span>
-                        <time datetime="{{ $post->created_at->format('Y-m-d') }}">{{ $post->created_at->format('d. m. Y') }}</time>
+                    <a class="stream-all" style="margin-top:0" href="{{ route('online-prenosy') }}#posledne-zive">Všetky spoločenstvá</a>
+                </header>
+                <div class="stream-grid">
+                    <div class="stream-feature">
+                        <div class="stream-player">
+                            <a href="https://www.youtube.com/watch?v={{ $latest->video_id }}" title="{{ $latest->title }}" rel="noopener"
+                               @if ($latest->embeddable) data-live-video="{{ $latest->video_id }}" @else target="_blank" @endif>
+                                <img src="https://i.ytimg.com/vi/{{ $latest->video_id }}/hqdefault.jpg" alt="{{ $latest->title }}" loading="lazy">
+                                <span class="stream-play-overlay" aria-hidden="true"><i class="ph-fill ph-play"></i></span>
+                                @if ($latest->formattedDuration())
+                                    <span class="stream-duration">{{ $latest->formattedDuration() }}</span>
+                                @endif
+                            </a>
+                        </div>
+                        <div class="stream-meta">
+                            <span class="stream-label">Posledný živý prenos</span>
+                            @if ($latestAt)
+                                <time datetime="{{ $latestAt->toIso8601String() }}">{{ $latest->formattedBroadcastDate() }}</time>
+                            @endif
+                        </div>
+                        <h3 class="stream-title ar-display">
+                            @if ($latestPost)
+                                <a href="{{ $latestPost->routeShow() }}">{{ $latest->title }}</a>
+                            @else
+                                {{ $latest->title }}
+                            @endif
+                        </h3>
                     </div>
-                    <h3 class="stream-title ar-display"><a href="{{ $post->routeShow() }}">{{ $post->title }}</a></h3>
+                    <aside class="stream-archive" aria-label="Predchádzajúce živé prenosy – {{ $latest->canal->title }}">
+                        <h4>Predchádzajúce živé prenosy</h4>
+                        <ul>
+                            @forelse ($recent->skip(1)->take(6) as $previous)
+                                @php($prevPost = $previous->relationLoaded('post') ? $previous->post : null)
+                                @php($prevAt = $previous->startsAtLocal())
+                                <li>
+                                    <a class="stream-archive-link"
+                                       href="{{ $prevPost ? $prevPost->routeShow() : 'https://www.youtube.com/watch?v=' . $previous->video_id }}"
+                                       @if (! $prevPost) target="_blank" rel="noopener" @endif>
+                                        <span class="stream-play" aria-hidden="true"><i class="ph-fill ph-play"></i></span>
+                                        <span>
+                                            <span class="stream-archive-title">{{ $previous->title }}</span>
+                                            <span class="stream-date">
+                                                @if ($prevAt)
+                                                    <time datetime="{{ $prevAt->toIso8601String() }}">{{ $previous->formattedBroadcastDate() }}</time>
+                                                @endif
+                                                @if ($previous->formattedDuration())
+                                                    · {{ $previous->formattedDuration() }}
+                                                @endif
+                                            </span>
+                                        </span>
+                                    </a>
+                                </li>
+                            @empty
+                                <li class="stream-date">Ďalšie záznamy pribudnú po odvysielaní.</li>
+                            @endforelse
+                        </ul>
+                        <a class="stream-all" href="{{ route('organizations.show', [$latest->canal->id]) }}">Všetky príspevky spoločenstva <span aria-hidden="true">→</span></a>
+                    </aside>
                 </div>
-                <aside class="stream-archive" aria-label="Archív prenosov – {{ $post->canal->title }}">
-                    <h3>Predchádzajúce prenosy</h3>
-                    <ul>
-                        @forelse ($broadcasts->skip(1)->take(4) as $previousPost)
-                            <li>
-                                <a class="stream-archive-link" href="{{ $previousPost->routeShow() }}">
-                                    <span class="stream-play" aria-hidden="true"><i class="ph-fill ph-play"></i></span>
-                                    <span>
-                                        <span class="stream-archive-title">{{ $previousPost->title }}</span>
-                                        <time class="stream-date" datetime="{{ $previousPost->created_at->format('Y-m-d') }}">{{ $previousPost->created_at->format('d. m. Y') }}</time>
-                                    </span>
-                                </a>
-                            </li>
-                        @empty
-                            <li class="stream-date">Ďalšie záznamy pribudnú po odvysielaní.</li>
-                        @endforelse
-                    </ul>
-                    <a class="stream-all" href="{{ route('organizations.show', [$post->canal->id]) }}">Všetky príspevky spoločenstva <span aria-hidden="true">→</span></a>
-                </aside>
+            </section>
+        @else
+            <div class="live-grid">
+                @foreach ($recent as $video)
+                    @include('pages._live-card', ['mode' => 'recent'])
+                @endforeach
             </div>
-        </section>
-    @endforeach
+        @endif
+    </section>
 </div>
 @endsection

@@ -150,10 +150,9 @@ class VideoImporter
             return false;
         }
 
-        // Ohlásený prenos nemá obsah ani trvanie — v bežnom výpise by visel
-        // prázdny. Kanál s prenosmi ho naopak chce hneď.
+        // Ohlásený prenos nemá obsah ani trvanie — v zozname príspevkov by visel
+        // prázdny (a opustený prenos navždy). Plánované prenosy rieši LiveBroadcasts.
         if (($video->snippet->liveBroadcastContent ?? 'none') === 'upcoming'
-            && $canal->post_section !== CanalSection::Live
             && $section === null) {
             return null;
         }

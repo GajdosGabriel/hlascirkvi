@@ -47,6 +47,14 @@ class YoutubeApi
         return 'UU' . substr($channelId, 2);
     }
 
+    /**
+     * Playlist živých vysielaní kanála (záložka Živé): UC… → UULV….
+     */
+    public static function livePlaylistId(string $channelId): string
+    {
+        return 'UULV' . substr($channelId, 2);
+    }
+
     public function channelIdByHandle(string $handle): ?string
     {
         return $this->firstId('channels', ['forHandle' => '@' . ltrim($handle, '@'), 'part' => 'id']);

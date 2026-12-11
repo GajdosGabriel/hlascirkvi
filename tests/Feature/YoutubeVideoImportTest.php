@@ -125,14 +125,18 @@ class YoutubeVideoImportTest extends TestCase
         $this->assertSame(['video000004'], Post::pluck('video_id')->all());
     }
 
-    public function test_kanal_s_prenosmi_zverejni_hned_aj_ohlaseny_prenos(): void
+    public function test_kanal_s_prenosmi_zverejni_hned_zivy_prenos_ale_ohlaseny_necha_na_live_broadcasts(): void
     {
         $this->canal(['post_section' => 'live']);
 
         $this->fakeYoutube([
-            'playlistItems' => $this->playlistPage(['video000001']),
+            'playlistItems' => $this->playlistPage(['video000001', 'video000002']),
             'videos' => $this->videosFrom([
                 'video000001' => $this->videoResource('video000001', [
+                    'snippet' => ['liveBroadcastContent' => 'live'],
+                    'contentDetails' => ['duration' => 'P0D'],
+                ]),
+                'video000002' => $this->videoResource('video000002', [
                     'snippet' => ['liveBroadcastContent' => 'upcoming'],
                     'contentDetails' => ['duration' => 'P0D'],
                 ]),
@@ -146,6 +150,7 @@ class YoutubeVideoImportTest extends TestCase
         $this->assertSame(PostSection::Live, $post->section);
         $this->assertNotNull($post->published_at);
         $this->assertNull($post->getRawOriginal('video_duration'));
+        $this->assertDatabaseMissing('posts', ['video_id' => 'video000002']);
     }
 
     /** Staré videá kanála s dlho stojacím importom idú v bufferi do archívu. */

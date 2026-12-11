@@ -19,12 +19,21 @@ class HomeController extends Controller
     }
 
 
-    public function zivePrenosy(EloquentPostRepository $posts, LiveBroadcasts $broadcasts)
+    public function zivePrenosy(Request $request, LiveBroadcasts $broadcasts)
     {
+        $recentCanals = $broadcasts->recentCanals();
+        $selectedCanalId = $request->integer('spolocenstvo') ?: null;
+
+        if ($selectedCanalId !== null && ! $recentCanals->contains('id', $selectedCanalId)) {
+            $selectedCanalId = null;
+        }
+
         return view('pages.online-prenosy', [
             'live' => $broadcasts->live(),
             'upcoming' => $broadcasts->upcoming(),
-            'posts' => $posts->groupedBySection(PostSection::Live),
+            'recent' => $broadcasts->recent($selectedCanalId, $selectedCanalId ? 12 : 24),
+            'recentCanals' => $recentCanals,
+            'selectedCanalId' => $selectedCanalId,
         ]);
     }
 

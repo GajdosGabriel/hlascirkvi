@@ -8,14 +8,16 @@ use Illuminate\Console\Command;
 
 class YoutubeLiveCheck extends Command
 {
-    protected $signature = 'youtube:live';
+    protected $signature = 'youtube:live
+        {--archive : Prejsť aj záložku Živé (UULV) na YouTube pre plánované a posledné prenosy}';
 
-    protected $description = 'Zistí, ktoré sledované YouTube kanály práve vysielajú';
+    protected $description = 'Zistí, ktoré sledované YouTube kanály práve vysielajú, plánujú prenos alebo nedávno vysielali';
 
     public function handle(LiveBroadcasts $broadcasts): int
     {
         try {
-            $this->info('Práve vysiela: ' . $broadcasts->refresh());
+            $live = $broadcasts->refresh((bool) $this->option('archive'));
+            $this->info('Práve vysiela: ' . $live);
         } catch (YoutubeApiException $e) {
             // Odmietnutý kľúč hlási KeyFailureAlert; kvóta sa obnoví sama.
             $this->warn($e->getMessage());
