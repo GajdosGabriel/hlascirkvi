@@ -442,4 +442,55 @@ class PersonDetectorTest extends TestCase
             ->assertDontSee('bez-videi');
         $this->get('/sitemap.xml')->assertSee(route('sitemap.persons'), false);
     }
+
+    public function test_zenske_priezvisko_bez_ova_sa_napoji_na_existujucu_osobu_a_ulozi_alias(): void
+    {
+        $person = $this->person('Katarína Jurová');
+        $post = Post::factory()->create([
+            'title' => 'Večer chvál',
+            'body' => "00:05 - Katarína Jura - svedectvo",
+        ]);
+
+        $found = $this->detect($post, ai: false);
+
+        $this->assertSame([$person->id => 'description'], $found);
+        $this->assertSame(1, Person::count());
+        $this->assertDatabaseHas('person_aliases', [
+            'person_id' => $person->id,
+            'normalized_name' => 'katarina jura',
+        ]);
+    }
+
+    public function test_domacky_tvar_mena_sa_napoji_na_existujucu_osobu_a_ulozi_alias(): void
+    {
+        $person = $this->person('Marián Čaučík');
+        $post = Post::factory()->create([
+            'title' => 'Diskusia',
+            'body' => "01:10 - Maroš Čaučík - svedectvo",
+        ]);
+
+        $found = $this->detect($post, ai: false);
+
+        $this->assertSame([$person->id => 'description'], $found);
+        $this->assertSame(1, Person::count());
+        $this->assertDatabaseHas('person_aliases', [
+            'person_id' => $person->id,
+            'normalized_name' => 'maros caucik',
+        ]);
+    }
+
+    public function test_ine_krstne_meno_sa_nespoji_cez_koncovku_ova(): void
+    {
+        $peter = $this->person('Peter Novák');
+        DB::table('first_names')->insert(['name' => 'Petra', 'count' => 100]);
+        $post = Post::factory()->create([
+            'title' => 'Svedectvá',
+            'body' => "01:10 - Petra Nováková - svedectvo",
+        ]);
+
+        $found = $this->detect($post, ai: false);
+
+        $this->assertArrayNotHasKey($peter->id, $found);
+        $this->assertSame(2, Person::count());
+    }
 }

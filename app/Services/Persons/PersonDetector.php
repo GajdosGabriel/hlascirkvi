@@ -50,6 +50,46 @@ class PersonDetector
         'karel' => 'karl', 'alexander' => 'alexandr', 'silvester' => 'silvestr'];
 
     /**
+     * Bežné slovenské a české domácke tvary krstných mien (ASCII bez diakritiky).
+     * Pri hľadaní existujúcej osoby zabránia založeniu duplicity (napr. „Maroš Čaučík"
+     * pri známom „Marián Čaučík").
+     */
+    protected const NICKNAMES = [
+        'maros' => 'marian',
+        'miro' => 'miroslav', 'mirko' => 'miroslav',
+        'jozo' => 'jozef', 'jozko' => 'jozef', 'pepa' => 'jozef',
+        'fero' => 'frantisek', 'ferko' => 'frantisek', 'franta' => 'frantisek',
+        'laco' => 'ladislav', 'lacko' => 'ladislav',
+        'palo' => 'pavol', 'palko' => 'pavol',
+        'jano' => 'jan', 'janko' => 'jan', 'honza' => 'jan',
+        'peto' => 'peter', 'petko' => 'peter',
+        'mato' => 'martin', 'matko' => 'martin',
+        'dano' => 'daniel', 'danko' => 'daniel',
+        'stano' => 'stanislav', 'stanko' => 'stanislav',
+        'stevo' => 'stefan', 'stefko' => 'stefan',
+        'miso' => 'michal', 'misko' => 'michal',
+        'samo' => 'samuel', 'samko' => 'samuel',
+        'vlado' => 'vladimir', 'vladko' => 'vladimir',
+        'brano' => 'branislav',
+        'rasto' => 'rastislav',
+        'slavo' => 'slavomir',
+        'kubo' => 'jakub', 'kubko' => 'jakub',
+        'tomo' => 'tomas', 'tomko' => 'tomas',
+        'katka' => 'katarina',
+        'zuzka' => 'zuzana',
+        'majka' => 'maria',
+        'evka' => 'eva',
+        'janka' => 'jana',
+        'ivka' => 'ivana', 'ivanka' => 'ivana',
+        'andrejka' => 'andrea',
+        'ruzenka' => 'ruzena',
+        'betka' => 'alzbeta',
+        'veronka' => 'veronika', 'verca' => 'veronika',
+        'lucka' => 'lucia',
+        'peta' => 'petra',
+    ];
+
+    /**
      * Koncovky priezviska po skrátenom tvare mena — len mužské, aby sa
      * „Petra Nováková" nepripísala Petrovi Novákovi.
      */
@@ -619,7 +659,7 @@ class PersonDetector
         return array_values(array_unique($ids));
     }
 
-    /** Existujúca osoba podľa mena alebo inej podoby mena. */
+    /** Existujúca osoba podľa mena, inej podoby mena alebo známeho variantu. */
     protected function find(string $name): ?int
     {
         $normalized = Person::normalize($name);
@@ -630,10 +670,96 @@ class PersonDetector
 
         $id = DB::table('persons')->whereIn('normalized_name', [$normalized, $reversed])->whereNull('deleted_at')->value('id')
             ?? DB::table('person_aliases')->join('persons', 'persons.id', '=', 'person_aliases.person_id')
-                ->where('person_aliases.normalized_name', $normalized)->whereNull('persons.deleted_at')
+                ->whereIn('person_aliases.normalized_name', [$normalized, $reversed])->whereNull('persons.deleted_at')
                 ->value('persons.id');
 
-        return $id === null ? null : (int) $id;
+        if ($id !== null) {
+            return (int) $id;
+        }
+
+        return $this->findVariant($normalized, $name);
+    }
+
+    /**
+     * Zabráni vzniku duplicity pri ženskom priezvisku bez/s „-ová"
+     * („Katarína Jura" ↔ „Katarína Jurová") a pri domáckych tvaroch krstného
+     * mena („Maroš Čaučík" ↔ „Marián Čaučík"). Napojí len pri jednoznačnej zhode
+     * a tvar uloží ako alias, aby ho nabudúce našli aj pravidlá.
+     */
+    protected function findVariant(string $normalized, string $originalName): ?int
+    {
+        $words = explode(' ', $normalized);
+        if (count($words) !== 2) {
+            return null;
+        }
+        [$first, $last] = $words;
+        $candidates = [];
+
+        // 1. Ženské priezvisko s/bez koncovky „-ová" pri rovnakom krstnom mene.
+        if (str_ends_with($last, 'ova') && strlen($last) >= 6) {
+            $stem = substr($last, 0, -3);
+            foreach ([$stem, $stem.'a', $stem.'o', $stem.'e'] as $altLast) {
+                $candidates[] = $first.' '.$altLast;
+            }
+        } elseif (strlen($last) >= 3) {
+            $candidates[] = $first.' '.$last.'ova';
+            $trimmed = preg_replace('/[aeo]$/', '', $last);
+            if ($trimmed !== $last && strlen($trimmed) >= 3) {
+                $candidates[] = $first.' '.$trimmed.'ova';
+            }
+        }
+
+        // 2. Domácky ↔ plný tvar krstného mena pri rovnakom priezvisku.
+        $canonical = self::NICKNAMES[$first] ?? null;
+        if ($canonical !== null) {
+            $candidates[] = $canonical.' '.$last;
+            foreach (array_keys(self::NICKNAMES, $canonical, true) as $nick) {
+                if ($nick !== $first) {
+                    $candidates[] = $nick.' '.$last;
+                }
+            }
+        } else {
+            foreach (array_keys(self::NICKNAMES, $first, true) as $nick) {
+                $candidates[] = $nick.' '.$last;
+            }
+        }
+
+        $candidates = array_values(array_unique(array_diff($candidates, [$normalized])));
+        if ($candidates === []) {
+            return null;
+        }
+
+        $ids = DB::table('persons')
+            ->whereIn('normalized_name', $candidates)
+            ->whereNull('deleted_at')
+            ->pluck('id')
+            ->merge(
+                DB::table('person_aliases')
+                    ->join('persons', 'persons.id', '=', 'person_aliases.person_id')
+                    ->whereIn('person_aliases.normalized_name', $candidates)
+                    ->whereNull('persons.deleted_at')
+                    ->pluck('persons.id')
+            )
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->count() !== 1) {
+            return null;
+        }
+
+        $matchedId = $ids->first();
+        $now = now();
+        DB::table('person_aliases')->insertOrIgnore([[
+            'person_id' => $matchedId,
+            'name' => $originalName,
+            'normalized_name' => $normalized,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]]);
+        $this->matchers = null;
+
+        return $matchedId;
     }
 
     /**
