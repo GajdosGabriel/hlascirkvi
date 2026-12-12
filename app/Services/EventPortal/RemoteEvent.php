@@ -476,6 +476,17 @@ class RemoteEvent implements Arrayable
         return is_array($tags) ? $tags : [];
     }
 
+    public function isOnline(): bool
+    {
+        foreach ($this->tags() as $tag) {
+            if (is_array($tag) && ($tag['slug'] ?? null) === 'online') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function price(): ?string
     {
         $amount = $this->data['price_amount'] ?? null;
@@ -619,38 +630,45 @@ class RemoteEvent implements Arrayable
      * Podujatie v schema.org — vďaka nemu vie Google zobraziť termín a miesto
      * priamo vo výsledku hľadania.
      *
+     * Google pri type Event vyžaduje `name`, `startDate` a `location` — bez
+     * ktoréhokoľvek z nich hlási Search Console závažnú chybu. Pre neúplné
+     * podujatia (napr. oznamy bez miesta z portálu) preto vrátime null a blok
+     * sa nevypíše; stránka sa stále normálne indexuje s meta značkami a drobčekmi.
+     *
      * Skladá sa v PHP a nie v šablóne zámerne: kľúče ako `@context` by Blade
      * v .blade.php čítal ako svoje direktívy a šablóna by sa neskompilovala.
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null
      */
-    public function schemaOrg(): array
+    public function schemaOrg(): ?array
     {
+        $title = trim($this->title());
+        $startAt = $this->startAt();
+        $location = $this->schemaLocation();
+
+        if ($title === '' || ! $startAt || ! $location) {
+            return null;
+        }
+
         $schema = [
             '@context' => 'https://schema.org',
             '@type' => 'Event',
-            'name' => $this->title(),
+            'name' => $title,
             'description' => $this->seoDescription(300),
             'url' => $this->url(),
             'eventStatus' => 'https://schema.org/EventScheduled',
+            'startDate' => $startAt->toIso8601String(),
         ];
-
-        if ($this->startAt()) {
-            $schema['startDate'] = $this->startAt()->toIso8601String();
-        }
 
         if ($this->endAt()) {
             $schema['endDate'] = $this->endAt()->toIso8601String();
         }
 
         $schema['image'] = $this->schemaImages();
+        $schema['location'] = $location;
 
-        if ($this->address()) {
-            $schema['location'] = [
-                '@type' => 'Place',
-                'name' => $this->venue() ?: $this->municipality(),
-                'address' => $this->address(),
-            ];
+        if (($location['@type'] ?? null) === 'VirtualLocation') {
+            $schema['eventAttendanceMode'] = 'https://schema.org/OnlineEventAttendanceMode';
         }
 
         if ($this->organizer()) {
@@ -683,6 +701,34 @@ class RemoteEvent implements Arrayable
         // neposkytuje; canal (organizátor) nie je automaticky účinkujúci.
 
         return $schema;
+    }
+
+    /**
+     * Miesto podujatia pre schema.org. Fyzická adresa ide ako `Place`,
+     * online podujatie bez adresy (štítok `online`) ako `VirtualLocation`.
+     * Bez adresy aj bez príznaku online vracia null — vymýšľať miesto
+     * nechceme a bez `location` je schéma Event pre Google neplatná.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function schemaLocation(): ?array
+    {
+        if ($address = $this->address()) {
+            return [
+                '@type' => 'Place',
+                'name' => $this->venue() ?: $this->municipality() ?: $address,
+                'address' => $address,
+            ];
+        }
+
+        if ($this->isOnline()) {
+            return [
+                '@type' => 'VirtualLocation',
+                'url' => $this->absoluteUrl($this->data['website'] ?? null) ?? $this->url(),
+            ];
+        }
+
+        return null;
     }
 
     /**
