@@ -262,9 +262,16 @@
                 {{-- Náhľad s tlačidlom namiesto iframe: prehrávač YouTube pri
                      načítaní stiahne okolo megabajtu skriptov aj návštevníkovi,
                      ktorý video nespustí. Iframe vloží až klik (skript dole). --}}
-                @php $poster = $images->first(); @endphp
+                @php
+                    $poster = $images->first();
+                    $nextVideo = ($series && $series['next']) ? $series['next'] : $rail->first();
+                @endphp
                 <div class="ar-player">
                     <button type="button" class="ar-lite" data-yt-lite="{{ $post->video_id }}"
+                            @if ($nextVideo)
+                                data-next-url="{{ route('post.show', [$nextVideo->id, $nextVideo->slug]) }}"
+                                data-next-title="{{ $nextVideo->title }}"
+                            @endif
                             aria-label="Prehrať video: {{ $title }}">
                         @if ($poster && $poster->variants)
                             <picture>
@@ -620,24 +627,17 @@
 @push('scripts')
     @if ($post->video_id)
         <script nonce="{{ csp_nonce() }}">
-            // Delegované na document: Vue pri mountnutí prekreslí celý #app
-            // a poslucháč priamo na tlačidle by zahodil.
+            // Delegované na document: Vue pri mountnutí prekreslí celý #app.
             document.addEventListener('click', function (event) {
                 var button = event.target.closest('[data-yt-lite]');
+                if (!button || !window.arMountYtPlayer) return;
 
-                if (!button) {
-                    return;
-                }
-
-                var iframe = document.createElement('iframe');
-                iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(button.dataset.ytLite)
-                    + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3';
-                iframe.title = button.getAttribute('aria-label');
-                iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-                iframe.allowFullscreen = true;
-
-                button.replaceWith(iframe);
-                iframe.focus();
+                window.arMountYtPlayer(button, {
+                    videoId: button.dataset.ytLite,
+                    title: button.getAttribute('aria-label') || '',
+                    nextUrl: button.dataset.nextUrl || '',
+                    nextTitle: button.dataset.nextTitle || '',
+                });
             });
         </script>
     @endif

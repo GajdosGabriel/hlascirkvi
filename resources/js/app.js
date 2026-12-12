@@ -14,6 +14,7 @@ import RecentCanals from './canals/Recent-canals.vue';
 
 // Prehliadač obrázkov na čiernej ploche; visí na `document`, žiadne volanie netreba.
 import './lightbox';
+import './ytPlayer';
 
 import { createApp } from 'vue';
 import initInlineBehaviors from './inlineBehaviors';

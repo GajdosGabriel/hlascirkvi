@@ -380,6 +380,14 @@
             if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
 
             e.preventDefault();
+            if (window.arMountYtPlayer) {
+                window.arMountYtPlayer(a, {
+                    videoId: a.dataset.liveVideo,
+                    title: a.title || 'Živý prenos',
+                    compact: true,
+                });
+                return;
+            }
             var iframe = document.createElement('iframe');
             iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.liveVideo) + '?autoplay=1&rel=0';
             iframe.title = a.title;
