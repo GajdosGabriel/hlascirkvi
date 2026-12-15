@@ -9,10 +9,12 @@ use App\Models\Post;
 use App\Services\Images\StoreImage;
 use App\Services\Images\YoutubeThumbnail;
 use App\Services\VideoUploadFilter;
+use App\Support\TitleNormalizer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -112,7 +114,7 @@ class VideoImporter
     /** Zamietnuté video sa nevyhodnocuje pri každom behu odznova. */
     private function skipKey(Canal $canal, string $id): string
     {
-        return 'youtube:skipped:' . $canal->id . ':' . $id;
+        return 'youtube:skipped:'.$canal->id.':'.$id;
     }
 
     private function skip(Canal $canal, string $id, int $days): void
@@ -171,12 +173,15 @@ class VideoImporter
     {
         $publishedAt = $video->snippet->publishedAt ?? null;
         $duration = $video->contentDetails->duration ?? null;
+        $cleanedTitle = cleanTitle((string) $video->snippet->title);
 
         $post = $canal->posts()->create([
             // Stiahnuté video zatiaľ nie je zverejnené — `published_at` ostáva
             // prázdne, vypúšťa ho buffer (App\Services\Buffer).
-            'title' => \App\Support\TitleNormalizer::isPlaceholder(cleanTitle((string) $video->snippet->title))
-                ? \App\Support\TitleNormalizer::fallback($canal->title, $publishedAt ?? now())
+            'title' => ($cleanedTitle === ''
+                || Str::slug($cleanedTitle) === ''
+                || TitleNormalizer::isPlaceholder($cleanedTitle))
+                ? TitleNormalizer::fallback($canal->title, $publishedAt ?? now())
                 : $video->snippet->title,
             'video_id' => $video->id,
             'body' => (string) ($video->snippet->description ?? ''),

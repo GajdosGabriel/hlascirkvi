@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class YoutubeVideoImportTest extends TestCase
 {
-    use RefreshDatabase, FakesYoutube;
+    use FakesYoutube, RefreshDatabase;
 
     private const CHANNEL = 'UCtWheHmWwuokUASxXus4NBw';
 
@@ -205,6 +205,49 @@ class YoutubeVideoImportTest extends TestCase
         $this->artisan('UserSearchByChannelAndPlaylist', ['--canal' => $zvoleny->id])->assertSuccessful();
 
         $this->assertCount(1, $this->youtubeRequests('playlistItems'));
-        $this->assertStringContainsString('playlistId=' . self::UPLOADS, $this->youtubeRequests('playlistItems')->first()->url());
+        $this->assertStringContainsString('playlistId='.self::UPLOADS, $this->youtubeRequests('playlistItems')->first()->url());
+    }
+
+    public function test_video_s_titulkom_len_z_hashtagov_alebo_emoji_dostane_nahradny_nazov_a_slug(): void
+    {
+        $this->canal(['title' => 'EVS']);
+
+        $this->fakeYoutube([
+            'playlistItems' => $this->playlistPage(['video000001', 'video000002', 'video000003']),
+            'videos' => $this->videosFrom([
+                'video000001' => $this->videoResource('video000001', [
+                    'snippet' => [
+                        'title' => '#boh #veda #podcast #short',
+                        'publishedAt' => '2026-12-15T10:00:00Z',
+                    ],
+                ]),
+                'video000002' => $this->videoResource('video000002', [
+                    'snippet' => [
+                        'title' => '🕺🕺🕺',
+                        'publishedAt' => '2026-12-14T10:00:00Z',
+                    ],
+                ]),
+                'video000003' => $this->videoResource('video000003', [
+                    'snippet' => [
+                        'title' => '𝐌𝐀𝐍𝐙̌𝐄𝐋𝐒𝐓𝐕𝐎 𝐀𝐊𝐎 𝐁𝐎𝐙̌𝐈𝐄 𝐊𝐑𝐀́𝐋̌𝐎𝐕𝐒𝐓𝐕𝐎',
+                        'publishedAt' => '2026-12-13T10:00:00Z',
+                    ],
+                ]),
+            ]),
+        ]);
+
+        (new VideoUpload)->handle();
+
+        $hashtags = Post::where('video_id', 'video000001')->firstOrFail();
+        $this->assertSame('EVS – video z 15. 12. 2026', $hashtags->title);
+        $this->assertSame('evs-video-z-15-12-2026', $hashtags->slug);
+
+        $emoji = Post::where('video_id', 'video000002')->firstOrFail();
+        $this->assertSame('EVS – video z 14. 12. 2026', $emoji->title);
+        $this->assertSame('evs-video-z-14-12-2026', $emoji->slug);
+
+        $mathBold = Post::where('video_id', 'video000003')->firstOrFail();
+        $this->assertNotSame('', $mathBold->slug);
+        $this->assertStringContainsString('manzelstvo', $mathBold->slug);
     }
 }

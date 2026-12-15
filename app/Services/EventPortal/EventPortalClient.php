@@ -77,7 +77,7 @@ class EventPortalClient
     {
         $this->unavailable = false;
 
-        $data = $this->get('/api/events/'.$id,[], (int) config('eventportal.ttl.show'));
+        $data = $this->get('/api/events/'.$id, [], (int) config('eventportal.ttl.show'));
 
         if (! is_array($data) || empty($data['id'])) {
             return null;
@@ -227,6 +227,8 @@ class EventPortalClient
             $data = $response->throw()->json();
 
             if (! is_array($data)) {
+                $report = $this->cooldown((int) config('eventportal.cooldown', 60));
+
                 throw new \RuntimeException('Neočakávaná odpoveď API.');
             }
 

@@ -134,4 +134,15 @@ class EventPortalClientProtectionTest extends TestCase
         $this->assertNotNull($route);
         $this->assertContains('throttle:30,1', $route->gatherMiddleware());
     }
+
+    public function test_unexpected_non_json_response_activates_cooldown(): void
+    {
+        Http::fake(['*' => Http::response('<html>Maintenance</html>', 200, ['Content-Type' => 'text/html'])]);
+
+        $client = new EventPortalClient;
+        $client->events(['search' => 'prvy']);
+        $client->events(['search' => 'druhy']);
+
+        Http::assertSentCount(1);
+    }
 }

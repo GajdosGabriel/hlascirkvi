@@ -22,6 +22,15 @@ class TitleNormalizer
 
     public static function clean(string $title): string
     {
+        // Matematické ozdobné písmená z YouTube (`𝐌𝐀𝐍𝐙̌𝐄𝐋𝐒𝐓𝐕𝐎`) na bežné znaky,
+        // inak z nich Str::slug() vráti prázdny reťazec.
+        if (class_exists(\Normalizer::class) && preg_match('/[\x{1D400}-\x{1D7FF}]/u', $title)) {
+            $title = preg_replace_callback('/[\x{1D400}-\x{1D7FF}]+/u', function (array $m): string {
+                return (string) (\Normalizer::normalize($m[0], \Normalizer::FORM_KC) ?: $m[0]);
+            }, $title);
+            $title = (string) (\Normalizer::normalize($title, \Normalizer::FORM_C) ?: $title);
+        }
+
         // Hashtagy z popisu videa (`#godzone`); `#65` ostáva, je to číslo dielu.
         $title = preg_replace('/#\p{L}[\p{L}\p{N}_]*/u', ' ', $title);
         $title = preg_replace(self::EMOJI, ' ', $title);
@@ -48,7 +57,7 @@ class TitleNormalizer
 
     public static function fallback(string $canalTitle, $date): string
     {
-        return trim($canalTitle . ' – video z ' . Carbon::parse($date)->format('j. n. Y'));
+        return trim($canalTitle.' – video z '.Carbon::parse($date)->format('j. n. Y'));
     }
 
     private static function deshout(string $title): string
@@ -85,7 +94,7 @@ class TitleNormalizer
                 return $lower;
             }
 
-            return mb_strtoupper(mb_substr($lower, 0, 1)) . mb_substr($lower, 1);
+            return mb_strtoupper(mb_substr($lower, 0, 1)).mb_substr($lower, 1);
         }, $title);
     }
 }
